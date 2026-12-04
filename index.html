@@ -88,7 +88,7 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 .card ul{margin:0 0 18px;padding-left:20px;color:#c3cad4}.card li{margin-bottom:6px}
 .go{all:unset;display:block;text-align:center;background:#39d0ff;color:#04121a;font:700 20px/52px var(--lab);border-radius:12px;cursor:pointer}
 .err{color:#ff8a8a;margin-top:12px;font-size:14px}
-.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#3a1515;color:#ffd0d0;border:1px solid #ff3b3b;padding:10px 14px;border-radius:10px;font-size:14px;z-index:8;max-width:90vw;display:none}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);transform:translateX(-50%);background:#1f232aee;color:#e8ecf1;border:1px solid #ffffff22;padding:10px 14px;border-radius:10px;font-size:14px;z-index:8;max-width:90vw;display:none}
 </style>
 <div class="ov" id="ov"><div class="card">
 <h2>Слушаем то, что не слышно</h2>
@@ -131,7 +131,8 @@ LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelect
 const mSegs=[...$('#mMeter').children];
 let ctx,input,bus,comp,master,outAn,specAn,srcAn,micSrc,micStream,camStream,masterVol=.3,stopped=false,view='spec',pkF=0,src=null;
 const MAXG=.5;
-const toast=(t,ms=4000)=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)};
+$('#toast').onclick=()=>$('#toast').style.display='none';
+const toast=(t,ms=3500)=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)};
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const fmtHz=v=>v>=1000?(v/1000).toFixed(v>=10000?0:1).replace('.',',')+' кГц':Math.round(v)+' Гц';
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -177,10 +178,10 @@ async function build(){
  master=gainN(0);outAn=ctx.createAnalyser();outAn.fftSize=1024;chain(bus,comp,clip,master,ctx.destination);master.connect(outAn);
  LIVE.forEach(c=>{c.g=gainN(0);c.g.connect(bus);c.raw=gainN(1);c.raw.connect(c.g);c.an=ctx.createAnalyser();c.an.fftSize=512;c.buf=new Float32Array(512)});
  // ULTRA: steep high-pass above the mixing frequency, then a frequency shift down: modulation is kept
- U.hp=[0,1,2,3].map(()=>bq('highpass',18000));U.r=ring();U.boost=gainN(14);
- chain(input,...U.hp,U.r.g,bq('lowpass',4500),bq('lowpass',4500),U.boost,U.raw);U.boost.connect(U.an);
+ U.hp=[0,1,2,3].map(()=>bq('highpass',18000));U.r=ring();U.boost=gainN(14);U.maxA=300;
+ U.pre=chain(input,...U.hp,U.r.g,bq('lowpass',4500),bq('lowpass',4500));chain(U.pre,U.boost,U.raw);U.pre.connect(U.an);
  // LOW: keep only the deep hum, shift it up
- L.r=ring();L.boost=gainN(6);chain(input,bq('lowpass',150),bq('lowpass',150),L.r.g,bq('lowpass',3000),L.boost,L.raw);L.boost.connect(L.an);
+ L.r=ring();L.boost=gainN(6);L.maxA=200;L.pre=chain(input,bq('lowpass',150),bq('lowpass',150),L.r.g,bq('lowpass',3000));chain(L.pre,L.boost,L.raw);L.pre.connect(L.an);
  // VIB: the accelerometer waveform itself, shifted up onto a carrier
  V.cs=ctx.createConstantSource();V.cs.offset.value=0;V.cs.start();V.r=ring();chain(V.cs,V.r.g,bq('lowpass',2500),V.raw);
  // LIGHT: the flicker waveform read line by line from the camera, played back in real time
@@ -302,7 +303,7 @@ function specStep(){const n=specAn.frequencyBinCount;fbuf=fbuf||new Uint8Array(n
  for(let b=b0;b<n;b++)if(fdb[b]>pk){pk=fdb[b];pf=b/n*nyq}
  let top=0;for(let b=n-1;b>8;b--)if(fdb[b]>-108){top=b/n*nyq;break}
  bwS=Math.max(top,bwS-15);$('#iBw').textContent='Полоса входа: до '+fmtHz(bwS);
- const lim=bwS>2000&&bwS<15000;if(lim&&!bwWarn)toast('Микрофон пропускает только до '+fmtHz(bwS)+'. Похоже, звук идёт с микрофона Bluetooth-наушников: ультразвук так не услышать. Выберите микрофон iPhone в списке сверху.',9000);bwWarn=lim;
+ const lim=bwS>2000&&bwS<15000;if(lim!==bwWarn){bwWarn=lim;$('#iBw').style.color=lim?'#ffb15c':''}if(lim)$('#iBw').textContent+=' · ультразвук недоступен';
  pkF=pk>-140?pf:0;$('#iUltra').textContent=pk>-140?`УЗ-пик: ${fmtHz(pf)} · ${Math.round(pk)} дБ`:'УЗ: тишина выше 17 кГц'}
 function fit(){const r=scr.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1);scr.width=Math.round(r.width*dp);scr.height=Math.round(r.height*dp)}
 const ro=new ResizeObserver(fit);ro.observe(scr);
@@ -327,7 +328,9 @@ function rms(an,buf){an.getFloatTimeDomainData(buf);let s=0;for(let i=0;i<buf.le
 function lightSegs(sg,n,state){const k=Math.round(n*sg.length);if(k===state.lit)return;state.lit=k;sg.forEach((b,i)=>{b.classList.toggle('l',i<k);b.classList.toggle('hot',i>=sg.length-2)})}
 const mState={lit:-1},oBuf=new Float32Array(1024);
 function meters(now){
- LIVE.forEach(c=>{let n=c.lvl;if(c.id==='ultra'||c.id==='low')n=c.lvl=clamp((20*Math.log10(rms(c.an,c.buf)+1e-9)+66)/60);lightSegs(c.segs,n,c);play(c,n,now)});
+ LIVE.forEach(c=>{let n=c.lvl;if(c.maxA){const r=rms(c.an,c.buf);n=c.lvl=clamp((20*Math.log10(r+1e-9)+85)/60);
+  c.boost.gain.setTargetAtTime(clamp(.08/(r+1e-6),1,c.maxA),now,.8)}   // automatic gain: quiet signals are lifted, loud ones are not
+  lightSegs(c.segs,n,c);play(c,n,now)});
  const o=rms(outAn,oBuf);lightSegs(mSegs,clamp((20*Math.log10(o+1e-9)+50)/50),mState);
  const red=comp.reduction<-8;if(red!==limOn){limOn=red;$('#lim').classList.toggle('on',red)}
  hotFrames=o>.22?hotFrames+1:Math.max(0,hotFrames-2);
