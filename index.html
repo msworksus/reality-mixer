@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Reality Mixer alpha — web build. Console look: anodized dark panel, one colour per channel. */
-:root{--bg:#0d0f12;--panel:#171a1f;--panel2:#1f232a;--ink:#e8ecf1;--dim:#808a97;--line:#2b3038;--red:#ff3b3b;--fh:clamp(110px,24dvh,190px);--lab:"Barlow Condensed",system-ui,sans-serif}
+:root{--bg:#0d0f12;--panel:#171a1f;--panel2:#1f232a;--ink:#e8ecf1;--dim:#808a97;--line:#2b3038;--red:#ff3b3b;--fh:clamp(100px,21dvh,180px);--lab:"Barlow Condensed",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -23,7 +23,7 @@ header h1 i{font-style:normal;color:#39d0ff}
 .tabs button.on{background:#323844;color:var(--ink)}
 .screen{position:relative;background:#050608;overflow:hidden}
 .screen canvas{position:absolute;inset:0;width:100%;height:100%}
-.mic{position:absolute;left:8px;top:8px;max-width:calc(100% - 16px);font:600 14px var(--lab);background:#000a;color:#e8ecf1;border:1px solid #39d0ff66;border-radius:8px;padding:6px 8px;z-index:2}
+.mic{position:absolute;left:8px;top:8px;max-width:calc(46% - 16px);font:600 14px var(--lab);background:#000a;color:#e8ecf1;border:1px solid #39d0ff66;border-radius:8px;padding:6px 8px;z-index:2}
 .info{position:absolute;left:8px;bottom:6px;right:8px;font:500 14px var(--lab);color:#cfd6df;text-shadow:0 1px 2px #000;display:flex;gap:12px;flex-wrap:wrap;pointer-events:none}
 video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 </style>
@@ -33,7 +33,7 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 <header><h1>Reality Mixer <i>α</i></h1>
 <div class="tabs" role="tablist"><button id="tSpec" class="on">Спектр</button><button id="tCam">Камера</button></div></header>
 
-<div class="screen" id="screen"><canvas id="scr"></canvas><select class="mic" id="mic" hidden aria-label="Микрофон"></select><div class="info"><span id="iRate">—</span><span id="iBw">Полоса: —</span><span id="iUltra">УЗ-пик: —</span><span id="iCam"></span></div></div>
+<div class="screen" id="screen"><canvas id="scr"></canvas><select class="mic" id="mic" hidden aria-label="Микрофон"></select><div class="srcs" id="srcs" hidden><button id="srcH">Источники · ищу…</button><div id="srcL" style="display:flex;flex-direction:column;gap:4px"></div></div><div class="info"><span id="iRate">—</span><span id="iBw">Полоса: —</span><span id="iUltra">УЗ-пик: —</span><span id="iCam"></span></div></div>
 
 <style>
 .console{display:flex;gap:6px;padding:8px;background:var(--panel);border-top:1px solid var(--line)}
@@ -61,6 +61,12 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 .lim.on{background:var(--red);color:#fff}
 .stop{all:unset;width:70px;height:34px;border-radius:8px;background:var(--red);color:#fff;font:700 16px/34px var(--lab);text-align:center;cursor:pointer}
 .stop.on{background:#3a1515;color:#ff8080}
+.inst{all:unset;font:700 12px/1 var(--lab);padding:5px 6px;border-radius:5px;background:#2b3038;color:var(--dim);cursor:pointer;white-space:nowrap}
+.inst.on{background:var(--c);color:#111}
+.srcs{position:absolute;right:8px;top:8px;width:min(210px,52%);z-index:2;display:flex;flex-direction:column;gap:4px;max-height:calc(100% - 44px);overflow-y:auto}
+.srcs>button,.src{all:unset;display:block;background:#000b;border:1px solid #ffffff22;border-radius:8px;padding:6px 8px;font:600 13px/1.2 var(--lab);color:#e8ecf1;cursor:pointer}
+.src b{font-size:15px;color:#ffd23d}.src span{display:block;color:#aab4c0;font-weight:500;font-size:12px;margin-top:2px}
+.src.on{border-color:#ffd23d;background:#2a2510e6}
 .later{font:600 12px/1.2 var(--lab);color:var(--dim);text-align:center;margin-top:auto}
 @media (orientation:landscape) and (max-height:520px){
  .app{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
@@ -86,7 +92,7 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 </style>
 <div class="ov" id="ov"><div class="card">
 <h2>Слушаем то, что не слышно</h2>
-<p>Альфа-версия: ультразвук, низкий гул, вибрации и мерцание света. Все звуки строятся из реальных сигналов вокруг вас.</p>
+<p>Альфа-версия: ультразвук, низкий гул, вибрации и мерцание света. Все звуки строятся из реальных сигналов вокруг вас, в реальном времени. Кнопка под названием канала превращает сигнал в инструмент.</p>
 <ul>
 <li><b>Только в наушниках.</b> Через динамик микрофон услышит сам себя, и начнётся свист.</li>
 <li>Сначала поставьте громкость iPhone примерно на треть.</li>
@@ -103,32 +109,34 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 <script>
 {
 const $=s=>document.querySelector(s);
+const INST=[['raw','СИГНАЛ'],['hang','ХАНГ'],['guitar','ГИТАРА'],['bell','КОЛОКОЛ']];
 const CH=[
  {id:'ultra',name:'УЛЬТРА',sub:'17–24 кГц → в слышимый',c:'#39d0ff',k:{min:200,max:4000,v:1500},vol:.6},
  {id:'low',name:'ГУЛ',sub:'20–150 Гц → выше',c:'#a98bff',k:{min:150,max:1500,v:420},vol:.5},
- {id:'vib',name:'ВИБРО',sub:'акселерометр',c:'#ff8a3d',k:{min:60,max:1200,v:220},vol:.5},
- {id:'light',name:'СВЕТ',sub:'мерцание ламп, нужна камера',c:'#ffd23d',k:{min:80,max:2000,v:520},vol:.5},
+ {id:'vib',name:'ВИБРО',sub:'форма вибрации',c:'#ff8a3d',k:{min:60,max:1200,v:220},vol:.5},
+ {id:'light',name:'СВЕТ',sub:'форма мерцания, нужна камера',c:'#ffd23d',k:{min:300,max:8000,v:3000},vol:.5},
  {id:'mag',name:'МАГНИТ',sub:'магнитометр',c:'#5bd7a0',off:1},
  {id:'baro',name:'ДАВЛЕНИЕ',sub:'барометр',c:'#8fb3ff',off:1},
  {id:'bt',name:'BLUETOOTH',sub:'устройства вокруг',c:'#6aa6ff',off:1}];
 const segs=n=>'<b></b>'.repeat(n);
 $('#strips').innerHTML=CH.map(c=>c.off?
  `<div class="strip off" style="--c:${c.c}"><div class="nm">${c.name}</div><div class="sub">${c.sub}</div><div class="later">в Swift-<br>версии</div></div>`:
- `<div class="strip" style="--c:${c.c}" data-id="${c.id}"><div class="nm">${c.name}</div><div class="sub">${c.sub}</div>
+ `<div class="strip" style="--c:${c.c}" data-id="${c.id}"><div class="nm">${c.name}</div><button class="inst">СИГНАЛ</button><div class="sub">${c.sub}</div>
  <div class="knob" aria-label="Тон"></div><div class="kv"></div>
  <div class="fz"><div class="meter">${segs(12)}</div><div class="fader" style="--v:${c.vol}"><div class="cap"></div></div></div>
  <div class="sm"><button class="s">S</button><button class="m">M</button></div></div>`).join('');
 $('#mMeter').innerHTML=segs(12);
-const LIVE=CH.filter(c=>!c.off);
-LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelectorAll('.meter b')];c.lit=-1;c.lvl=0;c.mute=false;c.solo=false});
+const LIVE=CH.filter(c=>!c.off),[U,L,V,Li]=LIVE;
+LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelectorAll('.meter b')];c.lit=-1;c.lvl=0;c.mute=false;c.solo=false;c.inst=0;c.nS=0;c.last=0});
 const mSegs=[...$('#mMeter').children];
-let ctx,input,bus,comp,master,outAn,specAn,micSrc,micStream,camStream,masterVol=.3,stopped=false,view='spec';
+let ctx,input,bus,comp,master,outAn,specAn,srcAn,micSrc,micStream,camStream,masterVol=.3,stopped=false,view='spec',pkF=0,src=null;
 const MAXG=.5;
 const toast=(t,ms=4000)=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)};
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const fmtHz=v=>v>=1000?(v/1000).toFixed(v>=10000?0:1).replace('.',',')+' кГц':Math.round(v)+' Гц';
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
-/* --- controls: knobs and faders --- */
+/* --- controls --- */
 function drag(el,onMove){el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);onMove(e,true);
  const mv=ev=>onMove(ev,false),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up)};
  el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
@@ -137,90 +145,152 @@ function setKnob(c,v){c.k.v=v;const t=Math.log(v/c.k.min)/Math.log(c.k.max/c.k.m
 LIVE.forEach(c=>{
  const kn=c.el.querySelector('.knob');let y0,t0;
  drag(kn,(e,first)=>{const t=Math.log(c.k.v/c.k.min)/Math.log(c.k.max/c.k.min);if(first){y0=e.clientY;t0=t;return}
-  const nt=clamp(t0-(e.clientY-y0)/220);setKnob(c,c.k.min*Math.pow(c.k.max/c.k.min,nt))});
+  setKnob(c,c.k.min*Math.pow(c.k.max/c.k.min,clamp(t0-(e.clientY-y0)/220)))});
  const fd=c.el.querySelector('.fader');
  drag(fd,e=>{const r=fd.getBoundingClientRect();c.vol=clamp(1-(e.clientY-r.top-12)/(r.height-24));fd.style.setProperty('--v',c.vol);applyGains()});
  c.el.querySelector('.s').onclick=e=>{c.solo=!c.solo;e.target.classList.toggle('on',c.solo);applyGains()};
  c.el.querySelector('.m').onclick=e=>{c.mute=!c.mute;e.target.classList.toggle('on',c.mute);applyGains()};
+ c.el.querySelector('.inst').onclick=e=>{c.inst=(c.inst+1)%INST.length;e.target.textContent=INST[c.inst][1];e.target.classList.toggle('on',c.inst>0);
+  if(ctx)c.raw.gain.setTargetAtTime(c.inst?0:1,ctx.currentTime,.05)};
  setKnob(c,c.k.v)});
 const mf=$('#mFader');
 drag(mf,e=>{const r=mf.getBoundingClientRect();setMaster(clamp(1-(e.clientY-r.top-12)/(r.height-24)))});
-function setMaster(v,ramp=.05){masterVol=v;mf.style.setProperty('--v',v);
- if(ctx&&!stopped)master.gain.setTargetAtTime(v*v*MAXG,ctx.currentTime,ramp)}
+function setMaster(v,ramp=.05){masterVol=v;mf.style.setProperty('--v',v);if(ctx&&!stopped)master.gain.setTargetAtTime(v*v*MAXG,ctx.currentTime,ramp)}
 $('#stop').onclick=()=>{if(!ctx)return;stopped=!stopped;$('#stop').classList.toggle('on',stopped);$('#stop').textContent=stopped?'ВКЛ':'СТОП';
  if(stopped){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setValueAtTime(0,ctx.currentTime)}else setMaster(Math.min(masterVol,.3),.4)};
 
 /* --- audio graph --- */
 const bq=(type,f,Q=.707)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=Q;return b};
 const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1]};
-function ring(){const g=ctx.createGain();g.gain.value=0;const o=ctx.createOscillator();o.connect(g.gain);o.start();return{g,o}}
-function build(){
- input=ctx.createGain();
+const gainN=v=>{const g=ctx.createGain();g.gain.value=v;return g};
+function ring(){const g=gainN(0),o=ctx.createOscillator();o.connect(g.gain);o.start();return{g,o}}
+const FEED=`class F extends AudioWorkletProcessor{constructor(){super();this.q=[];this.c=null;this.i=0;this.port.onmessage=e=>{if(this.q.length<5)this.q.push(e.data)}}
+process(_,o){const out=o[0][0];for(let k=0;k<out.length;k++){if(!this.c||this.i>=this.c.length){this.c=this.q.shift()||null;this.i=0}out[k]=this.c?this.c[this.i++]:0}return true}}
+registerProcessor('feed',F)`;
+async function build(){
+ input=gainN(1);
  specAn=ctx.createAnalyser();specAn.fftSize=2048;specAn.smoothingTimeConstant=.2;specAn.minDecibels=-115;specAn.maxDecibels=-35;input.connect(specAn);
- bus=ctx.createGain();
+ srcAn=ctx.createAnalyser();srcAn.fftSize=8192;srcAn.smoothingTimeConstant=.4;input.connect(srcAn);
+ bus=gainN(1);
  comp=ctx.createDynamicsCompressor();comp.threshold.value=-20;comp.knee.value=0;comp.ratio.value=20;comp.attack.value=.002;comp.release.value=.2;
  const clip=ctx.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=i/1023.5-1;cv[i]=Math.tanh(x*1.6)/Math.tanh(1.6)*.85}clip.curve=cv;
- master=ctx.createGain();master.gain.value=0;outAn=ctx.createAnalyser();outAn.fftSize=1024;
- chain(bus,comp,clip,master,ctx.destination);master.connect(outAn);
- const mk=c=>{c.g=ctx.createGain();c.g.gain.value=0;c.g.connect(bus);c.an=ctx.createAnalyser();c.an.fftSize=512;c.buf=new Float32Array(512)};
- const [U,L,V,Li]=LIVE;LIVE.forEach(mk);
- // ULTRA: steep high-pass above the mixing frequency, ring-mod down, clean low-pass
- U.hp=[0,1,2,3].map(()=>bq('highpass',18000));U.r=ring();U.boost=ctx.createGain();U.boost.gain.value=14;
- chain(input,...U.hp,U.r.g,bq('lowpass',4500),bq('lowpass',4500),U.boost,U.g);U.boost.connect(U.an);
- // LOW: keep only the deep hum, ring-mod it up into the audible range
- L.r=ring();L.boost=ctx.createGain();L.boost.gain.value=6;
- chain(input,bq('lowpass',150),bq('lowpass',150),L.r.g,bq('lowpass',3000),L.boost,L.g);L.boost.connect(L.an);
- // VIB and LIGHT: a tone whose loudness follows the real sensor signal
- V.o=ctx.createOscillator();V.o.type='triangle';V.env=ctx.createGain();V.env.gain.value=0;V.o.start();chain(V.o,V.env,V.g);
- Li.o=ctx.createOscillator();Li.o.type='sawtooth';Li.env=ctx.createGain();Li.env.gain.value=0;Li.o.start();chain(Li.o,bq('lowpass',1800),Li.env,Li.g);
+ master=gainN(0);outAn=ctx.createAnalyser();outAn.fftSize=1024;chain(bus,comp,clip,master,ctx.destination);master.connect(outAn);
+ LIVE.forEach(c=>{c.g=gainN(0);c.g.connect(bus);c.raw=gainN(1);c.raw.connect(c.g);c.an=ctx.createAnalyser();c.an.fftSize=512;c.buf=new Float32Array(512)});
+ // ULTRA: steep high-pass above the mixing frequency, then a frequency shift down: modulation is kept
+ U.hp=[0,1,2,3].map(()=>bq('highpass',18000));U.r=ring();U.boost=gainN(14);
+ chain(input,...U.hp,U.r.g,bq('lowpass',4500),bq('lowpass',4500),U.boost,U.raw);U.boost.connect(U.an);
+ // LOW: keep only the deep hum, shift it up
+ L.r=ring();L.boost=gainN(6);chain(input,bq('lowpass',150),bq('lowpass',150),L.r.g,bq('lowpass',3000),L.boost,L.raw);L.boost.connect(L.an);
+ // VIB: the accelerometer waveform itself, shifted up onto a carrier
+ V.cs=ctx.createConstantSource();V.cs.offset.value=0;V.cs.start();V.r=ring();chain(V.cs,V.r.g,bq('lowpass',2500),V.raw);
+ // LIGHT: the flicker waveform read line by line from the camera, played back in real time
+ try{await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([FEED],{type:'application/javascript'})));
+  Li.fd=new AudioWorkletNode(ctx,'feed');Li.lp=bq('lowpass',3000);chain(Li.fd,bq('highpass',40),Li.lp,Li.raw)}
+ catch(e){Li.fd=null;Li.lp=bq('lowpass',3000)}
  LIVE.forEach(applyKnob);applyGains()}
 function applyKnob(c){if(!ctx)return;const t=ctx.currentTime,v=c.k.v;
  if(c.id==='ultra'){const lo=clamp(19000-v,12000,18800);c.hp.forEach(h=>h.frequency.setTargetAtTime(lo,t,.03));c.r.o.frequency.setTargetAtTime(lo,t,.03)}
- else if(c.id==='low')c.r.o.frequency.setTargetAtTime(v,t,.03);
- else c.o.frequency.setTargetAtTime(v,t,.03)}
+ else if(c.id==='light')c.lp.frequency.setTargetAtTime(v,t,.03);
+ else c.r.o.frequency.setTargetAtTime(v,t,.03)}
 function applyGains(){if(!ctx)return;const any=LIVE.some(c=>c.solo);
- LIVE.forEach(c=>{const on=!c.mute&&(!any||c.solo);c.g.gain.setTargetAtTime(on?c.vol*c.vol:0,ctx.currentTime,.04)})}
+ LIVE.forEach(c=>{const on=!src&&!c.mute&&(!any||c.solo);c.g.gain.setTargetAtTime(on?c.vol*c.vol:0,ctx.currentTime,.04)})}
 
-/* --- inputs: microphone, motion, camera --- */
-let micId=null;
+/* --- instruments: the real signal plays the notes --- */
+const SC={hang:[146.83,220,233.08,261.63,293.66,329.63,349.23,392,440],guitar:[82.41,98,110,123.47,146.83,164.81,196,220,246.94,293.66,329.63],
+ bell:[523.25,587.33,659.25,783.99,880,1046.5,1174.7,1318.5]};
+let dist;
+function note(c,kind,i,vel){const t=ctx.currentTime,sc=SC[kind],f=sc[clamp(Math.round(i),0,sc.length-1)],out=gainN(0);out.connect(c.g);
+ const env=(g,a,peak,tau,end)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0,t+a,tau);return end};
+ out.gain.value=1;let stopAt;
+ if(kind==='hang'){[[1,1,.9],[2,.35,.6],[3,.18,.35]].forEach(([m,a,tau])=>{const o=ctx.createOscillator(),g=gainN(0);o.frequency.value=f*m;chain(o,g,out);env(g,.006,a*vel*.4,tau);o.start(t);o.stop(t+4)})}
+ else if(kind==='guitar'){if(!dist){dist=ctx.createWaveShaper();const cv=new Float32Array(1024);for(let k=0;k<1024;k++){const x=k/511.5-1;cv[k]=Math.tanh(x*6)}dist.curve=cv}
+  const g=gainN(0),lp=bq('lowpass',2400,1.2),sh=ctx.createWaveShaper();sh.curve=dist.curve;
+  [1,1.498,2.003].forEach((m,k)=>{const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f*m;o.detune.value=k?4:0;chain(o,g);o.start(t);o.stop(t+3)});
+  chain(g,sh,lp,out);env(g,.004,.35,.5);out.gain.value=vel*.22}
+ else{const car=ctx.createOscillator(),mod=ctx.createOscillator(),mg=gainN(0),g=gainN(0);mod.frequency.value=f*3.5;chain(mod,mg,car.frequency);car.frequency.value=f;
+  mg.gain.setValueAtTime(f*2.2,t);mg.gain.setTargetAtTime(0,t,.4);chain(car,g,out);env(g,.003,vel*.3,.9);car.start(t);mod.start(t);car.stop(t+4);mod.stop(t+4)}
+ setTimeout(()=>out.disconnect(),4200)}
+function play(c,n,now){c.nS=c.nS*.92+n*.08;if(!c.inst)return;const kind=INST[c.inst][0],len=SC[kind].length;
+ const onset=n-c.nS>.06&&n>.12,drone=n>.25&&now-c.last>1.1;
+ if((onset||drone)&&now-c.last>.15){c.last=now;
+  const i=c.id==='ultra'&&pkF?(pkF-17000)/((ctx.sampleRate/2)-17000)*(len-1):clamp((n-.1)/.8)*(len-1);note(c,kind,i,clamp(.4+n*.6))}}
+
+/* --- inputs --- */
+let micId=null,bwS=0,bwWarn=false;
 async function getMic(){
  const a={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1};if(micId)a.deviceId={exact:micId};
  if(micStream)micStream.getTracks().forEach(t=>t.stop());
  const st=await navigator.mediaDevices.getUserMedia({audio:a,video:false});
- if(micSrc)micSrc.disconnect();micStream=st;micSrc=ctx.createMediaStreamSource(st);micSrc.connect(input);
- listMics();bwS=0;
+ if(micSrc)micSrc.disconnect();micStream=st;micSrc=ctx.createMediaStreamSource(st);micSrc.connect(input);listMics();bwS=0;
  st.getAudioTracks()[0].addEventListener('ended',()=>setTimeout(()=>getMic().catch(()=>toast('Микрофон отключился. Перезагрузите страницу.')),300))}
-const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-async function listMics(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');const s=$('#mic');
+async function listMics(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'),s=$('#mic');
  s.innerHTML=ds.map((d,i)=>`<option value="${esc(d.deviceId)}">Микрофон: ${esc(d.label||'вход '+(i+1))}</option>`).join('');
  const cur=micStream&&micStream.getAudioTracks()[0].getSettings().deviceId;if(cur)s.value=cur;s.hidden=!ds.length}catch(e){}}
 $('#mic').onchange=e=>{micId=e.target.value;getMic().catch(err=>toast('Не удалось переключить микрофон: '+(err.message||err)))};
-let vSlow=null,vLvl=0,bwS=0,bwWarn=false;
-function onMotion(e){const V=LIVE[2];let a=e.acceleration,m;
- if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);else{a=e.accelerationIncludingGravity;if(!a||a.x==null)return;m=Math.hypot(a.x,a.y,a.z)}
- if(vSlow===null)vSlow=m;vSlow=vSlow*.95+m*.05;const d=m-vSlow;vLvl=vLvl*.6+Math.abs(d)*.4;
- const n=clamp(Math.log10(1+vLvl*40)/Math.log10(41));V.lvl=n;
- const t=ctx.currentTime;V.env.gain.setTargetAtTime(n*.9,t,.02);V.o.frequency.setTargetAtTime(V.k.v*(1+clamp(d,-.5,.5)*.6),t,.03)}
+let vSlow=null,vLvl=0;
+function onMotion(e){let a=e.acceleration;if(!a||a.x==null)a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+ const m=Math.hypot(a.x,a.y,a.z);if(vSlow===null)vSlow=m;vSlow=vSlow*.95+m*.05;const d=m-vSlow;vLvl=vLvl*.6+Math.abs(d)*.4;
+ V.lvl=clamp(Math.log10(1+vLvl*40)/Math.log10(41));V.cs.offset.setTargetAtTime(clamp(d*8,-1,1),ctx.currentTime,.008)}
 const vid=$('#vid'),sm=document.createElement('canvas');sm.width=64;sm.height=48;const smx=sm.getContext('2d',{willReadFrequently:true});
+const lc=document.createElement('canvas');lc.width=16;let lx=null,LH=0,prevR=null,lastTs=0,fps=30,lastVT=-1;
 const TX=8,TY=6;let prevT=null,tAct=new Float32Array(TX*TY),flick=0;
+const hasVFC='requestVideoFrameCallback' in HTMLVideoElement.prototype;
+function onVF(){camStep();if(camStream)vid.requestVideoFrameCallback(onVF)}
 async function camOn(){
  camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}},audio:false});
- vid.srcObject=camStream;await vid.play();
+ vid.srcObject=camStream;await vid.play();if(hasVFC)vid.requestVideoFrameCallback(onVF);
  if(!micStream||micStream.getAudioTracks()[0].readyState==='ended')await getMic()}
-function camOff(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;prevT=null;tAct.fill(0);LIVE[3].lvl=0;if(ctx)LIVE[3].env.gain.setTargetAtTime(0,ctx.currentTime,.05)}
+function camOff(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;prevT=null;prevR=null;tAct.fill(0);Li.lvl=0}
 function camStep(){
- if(!camStream||vid.readyState<2)return;smx.drawImage(vid,0,0,64,48);const d=smx.getImageData(0,0,64,48).data;
- const rows=new Float32Array(48),tl=new Float32Array(TX*TY);let all=0;
+ if(!camStream||vid.readyState<2||!ctx)return;
+ // spots: which parts of the picture flicker
+ smx.drawImage(vid,0,0,64,48);const d=smx.getImageData(0,0,64,48).data,rows=new Float32Array(48),tl=new Float32Array(TX*TY);let all=0;
  for(let y=0;y<48;y++)for(let x=0;x<64;x++){const i=(y*64+x)*4,g=d[i]*.3+d[i+1]*.59+d[i+2]*.11;rows[y]+=g;tl[((y/8)|0)*TX+((x/8)|0)]+=g;all+=g}
  all/=3072;let s=0;for(let y=3;y<45;y++){let m=0;for(let k=-3;k<=3;k++)m+=rows[y+k];m/=7;s+=(rows[y]-m)**2}
- const band=Math.sqrt(s/42)/64/(all+4);                         // rolling-shutter stripes = mains flicker
- let gd=0;if(prevT){for(let i=0;i<tl.length;i++)gd+=(tl[i]-prevT[i])/64;gd/=tl.length}
- let mx=0;for(let i=0;i<tl.length;i++){const v=tl[i]/64;let a=0;if(prevT){const p=prevT[i]/64;a=Math.max(0,Math.abs(v-p-gd)/(p+12)-.01)}
-  tAct[i]=tAct[i]*.85+a*.15;if(tAct[i]>mx)mx=tAct[i]}
- prevT=tl;flick=clamp(band*14);const L=LIVE[3];L.lvl=clamp(Math.max(flick,mx*6));
- L.env.gain.setTargetAtTime(L.lvl*.8,ctx.currentTime,.03);$('#iCam').textContent='Мерцание: '+Math.round(flick*100)+'%'}
+ const band=Math.sqrt(s/42)/64/(all+4);let gd=0;if(prevT){for(let i=0;i<tl.length;i++)gd+=(tl[i]-prevT[i])/64;gd/=tl.length}
+ let mx=0;for(let i=0;i<tl.length;i++){const v=tl[i]/64;let a=0;if(prevT){const p=prevT[i]/64;a=Math.max(0,Math.abs(v-p-gd)/(p+12)-.01)}tAct[i]=tAct[i]*.85+a*.15;if(tAct[i]>mx)mx=tAct[i]}
+ prevT=tl;flick=clamp(band*14);Li.lvl=clamp(Math.max(flick,mx*6));$('#iCam').textContent='Мерцание: '+Math.round(flick*100)+'%';
+ // waveform: each camera line is read a moment later than the one above, so line brightness is light over time
+ const vh=vid.videoHeight||0;if(!vh)return;const H=Math.min(480,vh);if(H!==LH){LH=H;lc.height=H;lx=lc.getContext('2d',{willReadFrequently:true});prevR=null}
+ lx.drawImage(vid,0,0,16,LH);const ld=lx.getImageData(0,0,16,LH).data,R=new Float32Array(LH);let mean=0;
+ for(let y=0;y<LH;y++){let r=0;for(let x=0;x<16;x++)r+=ld[(y*16+x)*4+1];R[y]=r/16;mean+=R[y]}mean/=LH;
+ const now=performance.now();if(lastTs)fps=fps*.9+clamp(1000/(now-lastTs),10,60)*.1;lastTs=now;
+ if(prevR&&Li.fd){const N=Math.round(ctx.sampleRate/fps),D=new Float32Array(LH);let m=0;for(let y=0;y<LH;y++){D[y]=(R[y]-prevR[y])/(mean+4);m+=D[y]}m/=LH;
+  const out=new Float32Array(N);for(let i=0;i<N;i++){const p=i/N*(LH-1),y0=p|0,fr=p-y0,v=(D[y0]*(1-fr)+D[Math.min(LH-1,y0+1)]*fr-m)*6,w=Math.min(1,i/40,(N-1-i)/40);out[i]=clamp(v*w,-1,1)}
+  Li.fd.port.postMessage(out,[out.buffer])}
+ prevR=R}
 
-/* --- screen: spectrogram waterfall and camera overlay --- */
+/* --- sources: steady tones, grouped with their harmonics --- */
+let tracks=[],groups=[],tid=0,sBuf;
+function detect(now){const n=srcAn.frequencyBinCount,hz=ctx.sampleRate/srcAn.fftSize;sBuf=sBuf||new Float32Array(n);srcAn.getFloatFrequencyData(sBuf);
+ const smp=[];for(let b=4;b<n;b+=16)if(isFinite(sBuf[b]))smp.push(sBuf[b]);if(smp.length<20)return;smp.sort((a,b)=>a-b);const floor=smp[smp.length>>1];
+ const pk=[];for(let b=Math.ceil(30/hz);b<n-4;b++){const v=sBuf[b];if(v>floor+18&&v>sBuf[b-1]&&v>=sBuf[b+1]&&v>sBuf[b-3]+6&&v>sBuf[b+3]+6){
+  const a=sBuf[b-1],c=sBuf[b+1],dd=(a-c)/(2*(a-2*v+c)||1);pk.push({f:(b+clamp(dd,-.5,.5))*hz,db:v})}}
+ pk.sort((a,b)=>b.db-a.db);pk.length=Math.min(pk.length,24);
+ for(const p of pk){const t=tracks.find(t=>Math.abs(t.f-p.f)<Math.max(2*hz,t.f*.004));if(t){t.f=t.f*.8+p.f*.2;t.db=p.db;t.hits++;t.last=now}else tracks.push({id:++tid,f:p.f,db:p.db,hits:1,last:now})}
+ tracks=tracks.filter(t=>now-t.last<3);
+ const st=tracks.filter(t=>t.hits>=8&&now-t.last<.8).sort((a,b)=>a.f-b.f);groups=[];
+ for(const t of st){let g=null,bk=99;for(const q of groups){const r=t.f/q.f,k=Math.round(r);if(k>=2&&k<=8&&Math.abs(r-k)<.015*k&&k<bk){bk=k;g=q}}if(g)g.h.push(t.f);else groups.push({id:t.id,f:t.f,db:t.db,h:[]})}
+ groups.sort((a,b)=>b.db-a.db);groups.length=Math.min(groups.length,6)}
+function hint(g){const f=g.f;
+ if(f<1000&&Math.abs(f/60-Math.round(f/60))<.03)return 'похоже на сеть 60 Гц: трансформатор, лампа, мотор';
+ if(f>=15600&&f<=15800)return 'похоже на развёртку старого телевизора';
+ if(f>=17000)return 'похоже на блок питания, зарядку, экран или ультразвуковой датчик';
+ if(g.h.length>=2&&f>=150&&f<3000)return 'похоже на мерцание светодиодов, диммер или мотор';
+ if(g.h.length)return 'тон с гармониками: механизм или электроника';return 'устойчивый тон'}
+function renderSrc(){const l=$('#srcL');$('#srcs').hidden=false;
+ $('#srcH').textContent=src?`Слушаю ${fmtHz(src.f)} · вернуть всё ✕`:`Источники · ${groups.length||'ищу…'} ${$('#srcL').hidden?'▸':'▾'}`;
+ l.innerHTML=groups.map(g=>`<button class="src${src&&src.id===g.id?' on':''}" data-id="${g.id}"><b>${fmtHz(g.f)}</b> ${Math.round(g.db)} дБ${g.h.length?` · +${g.h.length} гарм.`:''}<span>${hint(g)}</span></button>`).join('')}
+function srcStop(){if(!src)return;src.ins.forEach(b=>{try{input.disconnect(b)}catch(e){}});src.out.disconnect();if(src.o)src.o.stop();src=null;applyGains()}
+function srcPlay(g){srcStop();const fs=[g.f,...g.h].slice(0,5),sum=gainN(1),out=gainN(25),ins=[];
+ fs.forEach(f=>{const q=clamp(f/12,2,400),b=bq('bandpass',f,q);input.connect(b);ins.push(b);chain(b,bq('bandpass',f,q),sum)});
+ let o=null;if(g.f>16000||g.f<120){const r=ring();o=r.o;r.o.frequency.value=g.f>16000?g.f-700:400;chain(sum,r.g,bq('lowpass',3000),out)}else chain(sum,out);
+ out.connect(bus);src={id:g.id,f:g.f,ins,out,o};applyGains()}
+$('#srcL').onclick=e=>{const b=e.target.closest('.src');if(!b||!ctx)return;const g=groups.find(g=>g.id===+b.dataset.id);if(!g)return;
+ if(src&&src.id===g.id)srcStop();else srcPlay(g);renderSrc()};
+$('#srcH').onclick=()=>{if(src)srcStop();else{const l=$('#srcL');l.hidden=!l.hidden}renderSrc()};
+
+/* --- screen --- */
 const scr=$('#scr'),sx=scr.getContext('2d'),SW=512,SH=256,sp=document.createElement('canvas');sp.width=SW;sp.height=SH;const spx=sp.getContext('2d');
 spx.fillStyle='#050608';spx.fillRect(0,0,SW,SH);const col=spx.createImageData(1,SH);let fbuf,fdb;
 const cmap=v=>{v=clamp(v);return v<.33?[0,v*3*90,v*3*140]:v<.66?[(v-.33)*3*255,90+(v-.33)*3*130,140-(v-.33)*3*100]:[255,220+(v-.66)*3*35,40+(v-.66)*3*215]};
@@ -233,7 +303,7 @@ function specStep(){const n=specAn.frequencyBinCount;fbuf=fbuf||new Uint8Array(n
  let top=0;for(let b=n-1;b>8;b--)if(fdb[b]>-108){top=b/n*nyq;break}
  bwS=Math.max(top,bwS-15);$('#iBw').textContent='Полоса входа: до '+fmtHz(bwS);
  const lim=bwS>2000&&bwS<15000;if(lim&&!bwWarn)toast('Микрофон пропускает только до '+fmtHz(bwS)+'. Похоже, звук идёт с микрофона Bluetooth-наушников: ультразвук так не услышать. Выберите микрофон iPhone в списке сверху.',9000);bwWarn=lim;
- $('#iUltra').textContent=pk>-140?`УЗ-пик: ${fmtHz(pf)} · ${Math.round(pk)} дБ`:'УЗ: тишина выше 17 кГц'}
+ pkF=pk>-140?pf:0;$('#iUltra').textContent=pk>-140?`УЗ-пик: ${fmtHz(pf)} · ${Math.round(pk)} дБ`:'УЗ: тишина выше 17 кГц'}
 function fit(){const r=scr.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1);scr.width=Math.round(r.width*dp);scr.height=Math.round(r.height*dp)}
 const ro=new ResizeObserver(fit);ro.observe(scr);
 function draw(){const W=scr.width,H=scr.height,dp=W/Math.max(1,scr.clientWidth);sx.imageSmoothingEnabled=true;
@@ -241,27 +311,31 @@ function draw(){const W=scr.width,H=scr.height,dp=W/Math.max(1,scr.clientWidth);
   sx.fillStyle='#39d0ff14';sx.fillRect(0,0,W,y(17000));sx.strokeStyle='#39d0ff99';sx.setLineDash([6*dp,5*dp]);sx.lineWidth=dp;
   sx.beginPath();sx.moveTo(0,y(17000));sx.lineTo(W,y(17000));sx.stroke();sx.setLineDash([]);
   sx.font=`600 ${13*dp}px "Barlow Condensed",sans-serif`;sx.fillStyle='#cfe9f5';sx.fillText('выше ≈17 кГц большинство взрослых не слышит',8*dp,y(17000)-6*dp);
-  sx.fillStyle='#ffffff80';for(const f of [5000,10000,15000,20000])if(f<nyq)sx.fillText(f/1000+' кГц',W-46*dp,y(f)+4*dp)}
+  sx.fillStyle='#ffffff80';for(const f of [5000,10000,15000,20000])if(f<nyq)sx.fillText(f/1000+' кГц',8*dp,y(f)+4*dp);
+  if(src){sx.strokeStyle='#ffd23d';sx.lineWidth=2*dp;sx.beginPath();sx.moveTo(0,y(src.f));sx.lineTo(W,y(src.f));sx.stroke()}}
  else{const vw=vid.videoWidth||4,vh=vid.videoHeight||3,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s,ox=(W-dw)/2,oy=(H-dh)/2;
   sx.drawImage(vid,ox,oy,dw,dh);sx.globalCompositeOperation='lighter';
   for(let i=0;i<tAct.length;i++){const a=clamp((tAct[i]-.02)*12);if(a<.05)continue;
    const cx=ox+((i%TX)+.5)/TX*dw,cy=oy+(((i/TX)|0)+.5)/TY*dh,rad=Math.max(dw/TX,dh/TY)*1.1,g=sx.createRadialGradient(cx,cy,0,cx,cy,rad);
    g.addColorStop(0,`rgba(255,210,61,${a*.75})`);g.addColorStop(1,'rgba(255,210,61,0)');sx.fillStyle=g;sx.fillRect(cx-rad,cy-rad,rad*2,rad*2)}
   sx.globalCompositeOperation='source-over';sx.fillStyle='#ffd23d';sx.font=`600 ${13*dp}px "Barlow Condensed",sans-serif`;
-  sx.fillText('жёлтые пятна — места, где свет мерцает',8*dp,20*dp)}}
+  sx.fillText('жёлтые пятна — места, где свет мерцает',8*dp,H-34*dp)}}
 
-/* --- meters and the feedback guard --- */
-let hotFrames=0,limOn=false;
+/* --- meters, instruments, feedback guard --- */
+let hotFrames=0,limOn=false,frame=0;
 function rms(an,buf){an.getFloatTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++)s+=buf[i]*buf[i];return Math.sqrt(s/buf.length)}
-function lightSegs(segs,n,state){const k=Math.round(n*segs.length);if(k===state.lit)return;state.lit=k;segs.forEach((b,i)=>{b.classList.toggle('l',i<k);b.classList.toggle('hot',i>=segs.length-2)})}
+function lightSegs(sg,n,state){const k=Math.round(n*sg.length);if(k===state.lit)return;state.lit=k;sg.forEach((b,i)=>{b.classList.toggle('l',i<k);b.classList.toggle('hot',i>=sg.length-2)})}
 const mState={lit:-1},oBuf=new Float32Array(1024);
-function meters(){
- LIVE.forEach(c=>{let n=c.lvl;if(c.id==='ultra'||c.id==='low'){const r=rms(c.an,c.buf);n=clamp((20*Math.log10(r+1e-9)+66)/60)}lightSegs(c.segs,n,c)});
+function meters(now){
+ LIVE.forEach(c=>{let n=c.lvl;if(c.id==='ultra'||c.id==='low')n=c.lvl=clamp((20*Math.log10(rms(c.an,c.buf)+1e-9)+66)/60);lightSegs(c.segs,n,c);play(c,n,now)});
  const o=rms(outAn,oBuf);lightSegs(mSegs,clamp((20*Math.log10(o+1e-9)+50)/50),mState);
  const red=comp.reduction<-8;if(red!==limOn){limOn=red;$('#lim').classList.toggle('on',red)}
  hotFrames=o>.22?hotFrames+1:Math.max(0,hotFrames-2);
  if(hotFrames>70&&!stopped){hotFrames=0;setMaster(.12,.02);toast('Звук резко вырос — похоже на свист из динамика. Громкость снижена. Наденьте наушники.')}}
-function loop(){if(ctx){specStep();camStep();meters()}draw();requestAnimationFrame(loop)}
+function loop(){if(ctx){const now=ctx.currentTime;specStep();
+  if(camStream&&!hasVFC&&vid.currentTime!==lastVT){lastVT=vid.currentTime;camStep()}
+  meters(now);if(++frame%4===0)detect(now);if(frame%36===0)renderSrc()}
+ draw();requestAnimationFrame(loop)}
 
 /* --- start and tabs --- */
 $('#go').onclick=async()=>{const err=$('#err');err.textContent='';
@@ -269,17 +343,19 @@ $('#go').onclick=async()=>{const err=$('#err');err.textContent='';
  if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)motionP=DeviceMotionEvent.requestPermission().catch(()=>'denied');
  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
  try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('нет доступа к микрофону: откройте страницу по https в Safari');
-  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});ctx.resume();build();await getMic();
+  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});ctx.resume();await build();await getMic();
   if(await motionP==='granted')addEventListener('devicemotion',onMotion);else toast('Датчики движения не разрешены — канал ВИБРО будет молчать.');
-  $('#iRate').textContent='Вход: '+fmtHz(ctx.sampleRate)+(ctx.sampleRate<44100?' — ультразвук недоступен':'');
+  if(!Li.fd)toast('Этот браузер не умеет проигрывать форму мерцания — канал СВЕТ работает только как инструмент.');
+  $('#iRate').textContent='Вход: '+fmtHz(ctx.sampleRate);
   master.gain.setValueAtTime(0,ctx.currentTime);master.gain.linearRampToValueAtTime(masterVol*masterVol*MAXG,ctx.currentTime+2);
-  $('#ov').style.display='none'}
+  $('#ov').style.display='none';renderSrc()}
  catch(e){err.textContent='Не получилось запустить: '+(e&&e.message||e)+'. Разрешите микрофон и откройте страницу в Safari по https-ссылке.';if(ctx){ctx.close();ctx=null}}};
-$('#tSpec').onclick=()=>{view='spec';$('#tSpec').classList.add('on');$('#tCam').classList.remove('on')};
-$('#tCam').onclick=async()=>{if(!ctx)return;try{if(!camStream)await camOn();view='cam';$('#tCam').classList.add('on');$('#tSpec').classList.remove('on')}
- catch(e){toast('Камера недоступна: '+(e.message||e))}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){camOff();view='spec';$('#tSpec').classList.add('on');$('#tCam').classList.remove('on')}});
+const tab=v=>{view=v;$('#tSpec').classList.toggle('on',v==='spec');$('#tCam').classList.toggle('on',v==='cam')};
+$('#tSpec').onclick=()=>tab('spec');
+$('#tCam').onclick=async()=>{if(!ctx)return;try{if(!camStream)await camOn();tab('cam')}catch(e){toast('Камера недоступна: '+(e.message||e))}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){camOff();tab('spec')}});
 loop();
+
 }
 </script>
 </body>
