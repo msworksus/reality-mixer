@@ -87,7 +87,7 @@ video{position:fixed;left:0;bottom:0;width:64px;height:48px;opacity:.01;pointer-
 </style>
 <div class="console"><div class="strips" id="strips"></div>
 <div class="strip master" id="master"><div class="nm">МАСТЕР</div><div class="lim" id="lim">ЛИМИТ</div><button class="inst on mus" id="musB">A мин♪ · 90</button>
-<div class="fz"><div class="meter" id="mMeter"></div><div class="fader" id="mFader" style="--v:.3"><div class="cap"></div></div></div>
+<div class="fz"><div class="meter" id="mMeter"></div><div class="fader" id="mFader" style="--v:.2"><div class="cap"></div></div></div>
 <button class="stop" id="stop">СТОП</button><button class="rec" id="rec">● ЗАПИСЬ</button></div></div>
 </div>
 
@@ -159,7 +159,7 @@ const midiF=m=>440*Math.pow(2,(m-69)/12),noteName=m=>NM[m%12]+(Math.floor(m/12)-
 [69,50,52,72].forEach((m,i)=>LIVE_PRE[i].m=m);
 LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelectorAll('.meter b')];c.lit=-1;c.lvl=0;c.mute=false;c.solo=false;c.inst=0;c.nS=0;c.last=0;c.mode=0;c.step=0;c.slot=-1});
 const mSegs=[...$('#mMeter').children];
-let recDest=null,rec=null,recT0=0,ctx,input,bus,comp,master,outAn,specAn,srcAn,micSrc,micStream,camStream,masterVol=.4,stopped=false,view='spec',pkF=0,src=null;
+let recDest=null,rec=null,recT0=0,ctx,input,bus,comp,master,outAn,specAn,srcAn,micSrc,micStream,camStream,masterVol=.2,stopped=false,view='spec',pkF=0,src=null;
 const MAXG=.9;
 $('#toast').onclick=()=>$('#toast').style.display='none';
 const toast=(t,ms=3500)=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)};
@@ -191,8 +191,8 @@ const closeSheet=()=>{$('#pick').hidden=true;sheet=null};
 $('#pick').onclick=e=>{if(!sheet)return;const b=e.target.closest('button');if(!b){if(e.target.id==='pick')closeSheet();return}
  if(sheet.onPick(b.dataset)===true)closeSheet();else $('#pg').innerHTML=sheet.render()};
 const row=(label,items)=>`<div class="pl">${label}</div>`+items.join('');
-function setInst(c,i){c.inst=i;const btn=c.el.querySelector('.inst');btn.textContent=INST[i][1];btn.classList.toggle('on',i>0);showKnob(c);
- if(ctx){c.raw.gain.setTargetAtTime(i?0:1,ctx.currentTime,.05);preload(c);if(i&&INST[i][0]!=='theremin')note(c.g,INST[i][0],midiF(snap(c.m)),.6,0,snap(c.m))}}
+function setInst(c,i,quiet){c.inst=i;const btn=c.el.querySelector('.inst');btn.textContent=INST[i][1];btn.classList.toggle('on',i>0);showKnob(c);
+ if(ctx){c.raw.gain.setTargetAtTime(i?0:1,ctx.currentTime,.05);preload(c);if(!quiet&&i&&INST[i][0]!=='theremin')note(c.g,INST[i][0],midiF(snap(c.m)),.6,0,snap(c.m))}}
 function openPick(c){openSheet(c.c,c.name+' → чем звучать',
  ()=>row('Как играть',MODES.map((x,i)=>`<button data-mode="${i}" class="${i===c.mode?'on':''}">${x}</button>`))+row('Инструмент',INST.map((x,i)=>`<button data-i="${i}" class="${i===c.inst?'on':''}">${x[1]}</button>`)),
  d=>{if(d.mode!=null){c.mode=+d.mode;c.step=0;showKnob(c);return}setInst(c,+d.i);return true})}
@@ -471,6 +471,8 @@ $('#go').onclick=async()=>{const err=$('#err');err.textContent='';
   if(!Li.fd)toast('Этот браузер не умеет проигрывать форму мерцания — канал СВЕТ работает только как инструмент.');
   $('#iRate').textContent='Вход: '+fmtHz(ctx.sampleRate);
   master.gain.setValueAtTime(0,ctx.currentTime);master.gain.linearRampToValueAtTime(masterVol*MAXG,ctx.currentTime+2);
+  const pool=INST.map((x,i)=>x[2]?i:0).filter(Boolean).sort(()=>Math.random()-.5);
+  LIVE.forEach((c,k)=>{c.mode=1;c.step=0;setInst(c,pool[k],true)});
   $('#ov').style.display='none';renderSrc()}
  catch(e){err.textContent='Не получилось запустить: '+(e&&e.message||e)+'. Разрешите микрофон и откройте страницу в Safari по https-ссылке.';if(ctx){ctx.close();ctx=null}}};
 const tab=v=>{view=v;$('#tSpec').classList.toggle('on',v==='spec');$('#tCam').classList.toggle('on',v==='cam')};
