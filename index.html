@@ -25,7 +25,7 @@ header h1 i{font-style:normal;color:#39d0ff}
 .screen canvas{position:absolute;inset:0;width:100%;height:100%}
 .mic{position:absolute;left:8px;top:8px;max-width:calc(46% - 16px);font:600 14px var(--lab);background:#000a;color:#e8ecf1;border:1px solid #39d0ff66;border-radius:8px;padding:6px 8px;z-index:2}
 .info{position:absolute;left:8px;bottom:6px;right:8px;font:500 14px var(--lab);color:#cfd6df;text-shadow:0 1px 2px #000;display:flex;gap:12px;flex-wrap:wrap;pointer-events:none}
-video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+video{position:fixed;left:0;bottom:0;width:64px;height:48px;opacity:.01;pointer-events:none;z-index:-1}
 </style>
 </head>
 <body>
@@ -96,6 +96,7 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 <ul>
 <li><b>Только в наушниках.</b> Через динамик микрофон услышит сам себя, и начнётся свист.</li>
 <li>Сначала поставьте громкость iPhone примерно на треть.</li>
+<li>Приложение попросит микрофон, камеру и датчики движения: все каналы работают сразу.</li>
 <li>Звук стартует тихо и нарастает за 2 секунды. Лимитер не пускает громкость выше безопасного потолка.</li>
 <li>Красная кнопка <b>СТОП</b> глушит всё мгновенно.</li>
 <li>Нет звука — проверьте беззвучный режим на корпусе iPhone.</li>
@@ -111,10 +112,10 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 const $=s=>document.querySelector(s);
 const INST=[['raw','СИГНАЛ'],['hang','ХАНГ'],['guitar','ГИТАРА'],['bell','КОЛОКОЛ']];
 const CH=[
- {id:'ultra',name:'УЛЬТРА',sub:'17–24 кГц → в слышимый',c:'#39d0ff',k:{min:200,max:4000,v:1500},vol:.6},
- {id:'low',name:'ГУЛ',sub:'20–150 Гц → выше',c:'#a98bff',k:{min:150,max:1500,v:420},vol:.5},
- {id:'vib',name:'ВИБРО',sub:'форма вибрации',c:'#ff8a3d',k:{min:60,max:1200,v:220},vol:.5},
- {id:'light',name:'СВЕТ',sub:'форма мерцания, нужна камера',c:'#ffd23d',k:{min:300,max:8000,v:3000},vol:.5},
+ {id:'ultra',name:'УЛЬТРА',sub:'17–24 кГц → в слышимый',c:'#39d0ff',k:{min:200,max:4000,v:1500},vol:.7},
+ {id:'low',name:'ГУЛ',sub:'20–150 Гц → выше',c:'#a98bff',k:{min:150,max:1500,v:420},vol:.7},
+ {id:'vib',name:'ВИБРО',sub:'форма вибрации',c:'#ff8a3d',k:{min:60,max:1200,v:220},vol:.7},
+ {id:'light',name:'СВЕТ',sub:'форма мерцания ламп',c:'#ffd23d',k:{min:300,max:8000,v:3000},vol:.7},
  {id:'mag',name:'МАГНИТ',sub:'магнитометр',c:'#5bd7a0',off:1},
  {id:'baro',name:'ДАВЛЕНИЕ',sub:'барометр',c:'#8fb3ff',off:1},
  {id:'bt',name:'BLUETOOTH',sub:'устройства вокруг',c:'#6aa6ff',off:1}];
@@ -132,8 +133,8 @@ const midiF=m=>440*Math.pow(2,(m-69)/12),noteName=m=>NM[m%12]+(Math.floor(m/12)-
 [69,50,52,72].forEach((m,i)=>LIVE_PRE[i].m=m);
 LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelectorAll('.meter b')];c.lit=-1;c.lvl=0;c.mute=false;c.solo=false;c.inst=0;c.nS=0;c.last=0});
 const mSegs=[...$('#mMeter').children];
-let ctx,input,bus,comp,master,outAn,specAn,srcAn,micSrc,micStream,camStream,masterVol=.3,stopped=false,view='spec',pkF=0,src=null;
-const MAXG=.5;
+let ctx,input,bus,comp,master,outAn,specAn,srcAn,micSrc,micStream,camStream,masterVol=.4,stopped=false,view='spec',pkF=0,src=null;
+const MAXG=.9;
 $('#toast').onclick=()=>$('#toast').style.display='none';
 const toast=(t,ms=3500)=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)};
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -161,9 +162,9 @@ LIVE.forEach(c=>{
  setKnob(c,c.k.v)});
 const mf=$('#mFader');
 drag(mf,e=>{const r=mf.getBoundingClientRect();setMaster(clamp(1-(e.clientY-r.top-12)/(r.height-24)))});
-function setMaster(v,ramp=.05){masterVol=v;mf.style.setProperty('--v',v);if(ctx&&!stopped)master.gain.setTargetAtTime(v*v*MAXG,ctx.currentTime,ramp)}
+function setMaster(v,ramp=.05){masterVol=v;mf.style.setProperty('--v',v);if(ctx&&!stopped)master.gain.setTargetAtTime(v*MAXG,ctx.currentTime,ramp)}
 $('#stop').onclick=()=>{if(!ctx)return;stopped=!stopped;$('#stop').classList.toggle('on',stopped);$('#stop').textContent=stopped?'ВКЛ':'СТОП';
- if(stopped){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setValueAtTime(0,ctx.currentTime)}else setMaster(Math.min(masterVol,.3),.4)};
+ if(stopped){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setValueAtTime(0,ctx.currentTime)}else setMaster(Math.min(masterVol,.4),.4)};
 
 /* --- audio graph --- */
 const bq=(type,f,Q=.707)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=Q;return b};
@@ -188,11 +189,11 @@ async function build(){
  // LOW: keep only the deep hum, shift it up
  L.r=ring();L.boost=gainN(6);L.maxA=200;L.pre=chain(input,bq('lowpass',150),bq('lowpass',150),L.r.g,bq('lowpass',3000));chain(L.pre,L.boost,L.raw);L.pre.connect(L.an);
  // VIB: the accelerometer waveform itself, shifted up onto a carrier
- V.cs=ctx.createConstantSource();V.cs.offset.value=0;V.cs.start();V.r=ring();chain(V.cs,V.r.g,bq('lowpass',2500),V.raw);
+ V.cs=ctx.createConstantSource();V.cs.offset.value=0;V.cs.start();V.r=ring();V.pre=chain(V.cs,V.r.g,bq('lowpass',2500));V.boost=gainN(1);V.maxA=40;chain(V.pre,V.boost,V.raw);V.pre.connect(V.an);
  // LIGHT: the flicker waveform read line by line from the camera, played back in real time
  try{await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([FEED],{type:'application/javascript'})));
-  Li.fd=new AudioWorkletNode(ctx,'feed');Li.lp=bq('lowpass',3000);chain(Li.fd,bq('highpass',40),Li.lp,Li.raw)}
- catch(e){Li.fd=null;Li.lp=bq('lowpass',3000)}
+  Li.fd=new AudioWorkletNode(ctx,'feed');Li.lp=bq('lowpass',3000);Li.pre=chain(Li.fd,bq('highpass',40),Li.lp);Li.boost=gainN(1);Li.maxA=40;chain(Li.pre,Li.boost,Li.raw);Li.pre.connect(Li.an)}
+ catch(e){Li.fd=null;Li.maxA=0;Li.lp=bq('lowpass',3000)}
  LIVE.forEach(applyKnob);applyGains()}
 function applyKnob(c){if(!ctx)return;const t=ctx.currentTime,v=c.k.v;
  if(c.id==='ultra'){const lo=clamp(19000-v,12000,18800);c.hp.forEach(h=>h.frequency.setTargetAtTime(lo,t,.03));c.r.o.frequency.setTargetAtTime(lo,t,.03)}
@@ -228,6 +229,7 @@ async function getMic(){
  if(micStream)micStream.getTracks().forEach(t=>t.stop());
  const st=await navigator.mediaDevices.getUserMedia({audio:a,video:false});
  if(micSrc)micSrc.disconnect();micStream=st;micSrc=ctx.createMediaStreamSource(st);micSrc.connect(input);listMics();bwS=0;
+ st.getAudioTracks()[0].addEventListener('mute',()=>setTimeout(()=>{if(micStream===st&&st.getAudioTracks()[0].muted)getMic().catch(()=>{})},1000));
  st.getAudioTracks()[0].addEventListener('ended',()=>setTimeout(()=>getMic().catch(()=>toast('Микрофон отключился. Перезагрузите страницу.')),300))}
 async function listMics(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'),s=$('#mic');
  s.innerHTML=ds.map((d,i)=>`<option value="${esc(d.deviceId)}">Микрофон: ${esc(d.label||'вход '+(i+1))}</option>`).join('');
@@ -241,10 +243,12 @@ const vid=$('#vid'),sm=document.createElement('canvas');sm.width=64;sm.height=48
 const lc=document.createElement('canvas');lc.width=16;let lx=null,LH=0,prevR=null,lastTs=0,fps=30,lastVT=-1;
 const TX=8,TY=6;let prevT=null,tAct=new Float32Array(TX*TY),flick=0;
 const hasVFC='requestVideoFrameCallback' in HTMLVideoElement.prototype;
-function onVF(){camStep();if(camStream)vid.requestVideoFrameCallback(onVF)}
+let vfcOn=false,lastFrame=0,camWanted=false;
+function reqVF(){if(hasVFC&&camStream&&!vfcOn){vfcOn=true;vid.requestVideoFrameCallback(()=>{vfcOn=false;lastFrame=performance.now();camStep();reqVF()})}}
 async function camOn(){
  camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}},audio:false});
- vid.srcObject=camStream;await vid.play();if(hasVFC)vid.requestVideoFrameCallback(onVF);
+ camWanted=true;vid.srcObject=camStream;await vid.play();lastFrame=performance.now();reqVF();
+ camStream.getVideoTracks()[0].addEventListener('ended',()=>{camStream=null;if(camWanted&&!document.hidden)setTimeout(()=>camOn().catch(()=>{}),500)});
  if(!micStream||micStream.getAudioTracks()[0].readyState==='ended')await getMic()}
 function camOff(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;prevT=null;prevR=null;tAct.fill(0);Li.lvl=0}
 function camStep(){
@@ -333,15 +337,16 @@ function rms(an,buf){an.getFloatTimeDomainData(buf);let s=0;for(let i=0;i<buf.le
 function lightSegs(sg,n,state){const k=Math.round(n*sg.length);if(k===state.lit)return;state.lit=k;sg.forEach((b,i)=>{b.classList.toggle('l',i<k);b.classList.toggle('hot',i>=sg.length-2)})}
 const mState={lit:-1},oBuf=new Float32Array(1024);
 function meters(now){
- LIVE.forEach(c=>{let n=c.lvl;if(c.maxA){const r=rms(c.an,c.buf);n=c.lvl=clamp((20*Math.log10(r+1e-9)+85)/60);
-  c.boost.gain.setTargetAtTime(clamp(.08/(r+1e-6),1,c.maxA),now,.8)}   // automatic gain: quiet signals are lifted, loud ones are not
+ LIVE.forEach(c=>{let n=c.lvl;if(c.maxA){const r=rms(c.an,c.buf);if(c.id==='ultra'||c.id==='low')n=c.lvl=clamp((20*Math.log10(r+1e-9)+85)/60);
+  c.boost.gain.setTargetAtTime(clamp(.25/(r+1e-6),1,c.maxA),now,.8)}   // automatic gain: quiet signals are lifted, loud ones are not
   lightSegs(c.segs,n,c);play(c,n,now)});
  const o=rms(outAn,oBuf);lightSegs(mSegs,clamp((20*Math.log10(o+1e-9)+50)/50),mState);
  const red=comp.reduction<-8;if(red!==limOn){limOn=red;$('#lim').classList.toggle('on',red)}
- hotFrames=o>.22?hotFrames+1:Math.max(0,hotFrames-2);
+ hotFrames=o>.35?hotFrames+1:Math.max(0,hotFrames-2);
  if(hotFrames>70&&!stopped){hotFrames=0;setMaster(.12,.02);toast('Звук резко вырос — похоже на свист из динамика. Громкость снижена. Наденьте наушники.')}}
 function loop(){if(ctx){const now=ctx.currentTime;specStep();
-  if(camStream&&!hasVFC&&vid.currentTime!==lastVT){lastVT=vid.currentTime;camStep()}
+  if(camStream&&!hasVFC&&vid.currentTime!==lastVT){lastVT=vid.currentTime;lastFrame=performance.now();camStep()}
+  if(camStream&&performance.now()-lastFrame>800){lastFrame=performance.now();vfcOn=false;vid.play().catch(()=>{});reqVF()}   // frames stalled: wake the video
   meters(now);if(++frame%4===0)detect(now);if(frame%36===0)renderSrc()}
  draw();requestAnimationFrame(loop)}
 
@@ -352,16 +357,17 @@ $('#go').onclick=async()=>{const err=$('#err');err.textContent='';
  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
  try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('нет доступа к микрофону: откройте страницу по https в Safari');
   ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});ctx.resume();await build();await getMic();
+  try{await camOn()}catch(e){toast('Камера не разрешена — канал СВЕТ будет молчать.')}
   if(await motionP==='granted')addEventListener('devicemotion',onMotion);else toast('Датчики движения не разрешены — канал ВИБРО будет молчать.');
   if(!Li.fd)toast('Этот браузер не умеет проигрывать форму мерцания — канал СВЕТ работает только как инструмент.');
   $('#iRate').textContent='Вход: '+fmtHz(ctx.sampleRate);
-  master.gain.setValueAtTime(0,ctx.currentTime);master.gain.linearRampToValueAtTime(masterVol*masterVol*MAXG,ctx.currentTime+2);
+  master.gain.setValueAtTime(0,ctx.currentTime);master.gain.linearRampToValueAtTime(masterVol*MAXG,ctx.currentTime+2);
   $('#ov').style.display='none';renderSrc()}
  catch(e){err.textContent='Не получилось запустить: '+(e&&e.message||e)+'. Разрешите микрофон и откройте страницу в Safari по https-ссылке.';if(ctx){ctx.close();ctx=null}}};
 const tab=v=>{view=v;$('#tSpec').classList.toggle('on',v==='spec');$('#tCam').classList.toggle('on',v==='cam')};
 $('#tSpec').onclick=()=>tab('spec');
 $('#tCam').onclick=async()=>{if(!ctx)return;try{if(!camStream)await camOn();tab('cam')}catch(e){toast('Камера недоступна: '+(e.message||e))}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){camOff();tab('spec')}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){const w=camWanted;camOff();camWanted=w}else if(ctx&&camWanted&&!camStream)camOn().catch(()=>{})});
 loop();
 
 }
