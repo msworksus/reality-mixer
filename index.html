@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0f12">
+<title>Reality Mixer α</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Reality Mixer alpha — web build. Console look: anodized dark panel, one colour per channel. */
+:root{--bg:#0d0f12;--panel:#171a1f;--panel2:#1f232a;--ink:#e8ecf1;--dim:#808a97;--line:#2b3038;--red:#ff3b3b;--fh:clamp(110px,24dvh,190px);--lab:"Barlow Condensed",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line)}
+header h1{margin:0;font:700 20px/1 var(--lab);letter-spacing:.02em}
+header h1 i{font-style:normal;color:#39d0ff}
+.tabs{margin-left:auto;display:flex;background:var(--panel2);border-radius:9px;padding:3px}
+.tabs button{all:unset;font:600 15px var(--lab);padding:6px 12px;border-radius:7px;color:var(--dim);cursor:pointer}
+.tabs button.on{background:#323844;color:var(--ink)}
+.screen{position:relative;background:#050608;overflow:hidden}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%}
+.info{position:absolute;left:8px;bottom:6px;right:8px;font:500 14px var(--lab);color:#cfd6df;text-shadow:0 1px 2px #000;display:flex;gap:12px;flex-wrap:wrap;pointer-events:none}
+video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>Reality Mixer <i>α</i></h1>
+<div class="tabs" role="tablist"><button id="tSpec" class="on">Спектр</button><button id="tCam">Камера</button></div></header>
+
+<div class="screen" id="screen"><canvas id="scr"></canvas><div class="info"><span id="iRate">—</span><span id="iUltra">УЗ-пик: —</span><span id="iCam"></span></div></div>
+
+<style>
+.console{display:flex;gap:6px;padding:8px;background:var(--panel);border-top:1px solid var(--line)}
+.strips{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;flex:1;padding-bottom:2px}
+.strip{flex:none;width:80px;scroll-snap-align:start;background:var(--panel2);border-radius:10px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;border-top:3px solid var(--c)}
+.strip.off{opacity:.38}
+.nm{font:700 15px/1 var(--lab);color:var(--c);letter-spacing:.03em;white-space:nowrap}
+.sub{font:500 11.5px/1.15 var(--lab);color:var(--dim);text-align:center;height:27px}
+.knob{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#4a515d,#22262d 70%);box-shadow:0 2px 4px #000a,inset 0 1px 0 #ffffff22;position:relative;touch-action:none;cursor:ns-resize}
+.knob::after{content:"";position:absolute;left:50%;top:5px;width:3px;height:14px;margin-left:-1.5px;border-radius:2px;background:var(--c);transform-origin:50% 18px;transform:rotate(var(--r,0deg))}
+.kv{font:600 13px/1 var(--lab);color:#cfd6df;white-space:nowrap}
+.fz{display:flex;gap:6px;height:var(--fh)}
+.meter{width:7px;display:flex;flex-direction:column-reverse;gap:2px}
+.meter b{flex:1;border-radius:1px;background:#2a2f37}
+.meter b.l{background:var(--c)}.meter b.l.hot{background:var(--red)}
+.fader{width:30px;position:relative;touch-action:none;cursor:pointer}
+.fader::before{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:4px;margin-left:-2px;background:#0b0c0f;border-radius:2px}
+.cap{position:absolute;left:0;width:30px;height:24px;border-radius:4px;top:calc((1 - var(--v,.5)) * (100% - 24px));background:linear-gradient(#d9dee6,#8d95a1);box-shadow:0 2px 5px #000c}
+.cap::after{content:"";position:absolute;left:4px;right:4px;top:11px;height:2px;background:var(--c)}
+.sm{display:flex;gap:4px}
+.sm button{all:unset;width:30px;height:28px;border-radius:6px;background:#2b3038;font:700 14px/28px var(--lab);text-align:center;color:var(--dim);cursor:pointer}
+.sm button.s.on{background:#ffd23d;color:#111}.sm button.m.on{background:var(--red);color:#fff}
+.master{--c:#e8ecf1;flex:none;width:86px}
+.lim{font:700 12px/1 var(--lab);padding:3px 6px;border-radius:4px;background:#2b3038;color:var(--dim)}
+.lim.on{background:var(--red);color:#fff}
+.stop{all:unset;width:70px;height:34px;border-radius:8px;background:var(--red);color:#fff;font:700 16px/34px var(--lab);text-align:center;cursor:pointer}
+.stop.on{background:#3a1515;color:#ff8080}
+.later{font:600 12px/1.2 var(--lab);color:var(--dim);text-align:center;margin-top:auto}
+@media (orientation:landscape) and (max-height:520px){
+ .app{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
+ header{grid-column:1/-1}.screen{grid-row:2}.console{grid-row:2;grid-column:2;border-top:0;border-left:1px solid var(--line);max-width:62vw}
+ :root{--fh:clamp(90px,42dvh,170px)}.sub{display:none}
+}
+</style>
+<div class="console"><div class="strips" id="strips"></div>
+<div class="strip master" id="master"><div class="nm">МАСТЕР</div><div class="lim" id="lim">ЛИМИТ</div>
+<div class="fz"><div class="meter" id="mMeter"></div><div class="fader" id="mFader" style="--v:.3"><div class="cap"></div></div></div>
+<button class="stop" id="stop">СТОП</button></div></div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:#0d0f12f2;display:grid;place-items:center;padding:20px;z-index:9}
+.card{max-width:440px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+.card h2{margin:0 0 6px;font:700 30px/1.05 var(--lab)}
+.card p{margin:0 0 12px;color:#c3cad4}
+.card ul{margin:0 0 18px;padding-left:20px;color:#c3cad4}.card li{margin-bottom:6px}
+.go{all:unset;display:block;text-align:center;background:#39d0ff;color:#04121a;font:700 20px/52px var(--lab);border-radius:12px;cursor:pointer}
+.err{color:#ff8a8a;margin-top:12px;font-size:14px}
+.toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#3a1515;color:#ffd0d0;border:1px solid #ff3b3b;padding:10px 14px;border-radius:10px;font-size:14px;z-index:8;max-width:90vw;display:none}
+</style>
+<div class="ov" id="ov"><div class="card">
+<h2>Слушаем то, что не слышно</h2>
+<p>Альфа-версия: ультразвук, низкий гул, вибрации и мерцание света. Все звуки строятся из реальных сигналов вокруг вас.</p>
+<ul>
+<li><b>Только в наушниках.</b> Через динамик микрофон услышит сам себя, и начнётся свист.</li>
+<li>Сначала поставьте громкость iPhone примерно на треть.</li>
+<li>Звук стартует тихо и нарастает за 2 секунды. Лимитер не пускает громкость выше безопасного потолка.</li>
+<li>Красная кнопка <b>СТОП</b> глушит всё мгновенно.</li>
+<li>Нет звука — проверьте беззвучный режим на корпусе iPhone.</li>
+</ul>
+<button class="go" id="go">Наушники надеты — начать</button>
+<div class="err" id="err"></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<video id="vid" playsinline muted></video>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const CH=[
+ {id:'ultra',name:'УЛЬТРА',sub:'17–24 кГц → в слышимый',c:'#39d0ff',k:{min:200,max:4000,v:1500},vol:.6},
+ {id:'low',name:'ГУЛ',sub:'20–150 Гц → выше',c:'#a98bff',k:{min:150,max:1500,v:420},vol:.5},
+ {id:'vib',name:'ВИБРО',sub:'акселерометр',c:'#ff8a3d',k:{min:60,max:1200,v:220},vol:.5},
+ {id:'light',name:'СВЕТ',sub:'мерцание ламп, нужна камера',c:'#ffd23d',k:{min:80,max:2000,v:520},vol:.5},
+ {id:'mag',name:'МАГНИТ',sub:'магнитометр',c:'#5bd7a0',off:1},
+ {id:'baro',name:'ДАВЛЕНИЕ',sub:'барометр',c:'#8fb3ff',off:1},
+ {id:'bt',name:'BLUETOOTH',sub:'устройства вокруг',c:'#6aa6ff',off:1}];
+const segs=n=>'<b></b>'.repeat(n);
+$('#strips').innerHTML=CH.map(c=>c.off?
+ `<div class="strip off" style="--c:${c.c}"><div class="nm">${c.name}</div><div class="sub">${c.sub}</div><div class="later">в Swift-<br>версии</div></div>`:
+ `<div class="strip" style="--c:${c.c}" data-id="${c.id}"><div class="nm">${c.name}</div><div class="sub">${c.sub}</div>
+ <div class="knob" aria-label="Тон"></div><div class="kv"></div>
+ <div class="fz"><div class="meter">${segs(12)}</div><div class="fader" style="--v:${c.vol}"><div class="cap"></div></div></div>
+ <div class="sm"><button class="s">S</button><button class="m">M</button></div></div>`).join('');
+$('#mMeter').innerHTML=segs(12);
+const LIVE=CH.filter(c=>!c.off);
+LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelectorAll('.meter b')];c.lit=-1;c.lvl=0;c.mute=false;c.solo=false});
+const mSegs=[...$('#mMeter').children];
+let ctx,input,bus,comp,master,outAn,specAn,micSrc,micStream,camStream,masterVol=.3,stopped=false,view='spec';
+const MAXG=.5;
+const toast=(t,ms=4000)=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)};
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const fmtHz=v=>v>=1000?(v/1000).toFixed(v>=10000?0:1).replace('.',',')+' кГц':Math.round(v)+' Гц';
+
+/* --- controls: knobs and faders --- */
+function drag(el,onMove){el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);onMove(e,true);
+ const mv=ev=>onMove(ev,false),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up)};
+ el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
+function setKnob(c,v){c.k.v=v;const t=Math.log(v/c.k.min)/Math.log(c.k.max/c.k.min);
+ c.el.querySelector('.knob').style.setProperty('--r',(-135+270*t)+'deg');c.el.querySelector('.kv').textContent=fmtHz(v);applyKnob(c)}
+LIVE.forEach(c=>{
+ const kn=c.el.querySelector('.knob');let y0,t0;
+ drag(kn,(e,first)=>{const t=Math.log(c.k.v/c.k.min)/Math.log(c.k.max/c.k.min);if(first){y0=e.clientY;t0=t;return}
+  const nt=clamp(t0-(e.clientY-y0)/220);setKnob(c,c.k.min*Math.pow(c.k.max/c.k.min,nt))});
+ const fd=c.el.querySelector('.fader');
+ drag(fd,e=>{const r=fd.getBoundingClientRect();c.vol=clamp(1-(e.clientY-r.top-12)/(r.height-24));fd.style.setProperty('--v',c.vol);applyGains()});
+ c.el.querySelector('.s').onclick=e=>{c.solo=!c.solo;e.target.classList.toggle('on',c.solo);applyGains()};
+ c.el.querySelector('.m').onclick=e=>{c.mute=!c.mute;e.target.classList.toggle('on',c.mute);applyGains()};
+ setKnob(c,c.k.v)});
+const mf=$('#mFader');
+drag(mf,e=>{const r=mf.getBoundingClientRect();setMaster(clamp(1-(e.clientY-r.top-12)/(r.height-24)))});
+function setMaster(v,ramp=.05){masterVol=v;mf.style.setProperty('--v',v);
+ if(ctx&&!stopped)master.gain.setTargetAtTime(v*v*MAXG,ctx.currentTime,ramp)}
+$('#stop').onclick=()=>{if(!ctx)return;stopped=!stopped;$('#stop').classList.toggle('on',stopped);$('#stop').textContent=stopped?'ВКЛ':'СТОП';
+ if(stopped){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setValueAtTime(0,ctx.currentTime)}else setMaster(Math.min(masterVol,.3),.4)};
+
+/* --- audio graph --- */
+const bq=(type,f,Q=.707)=>{const b=ctx.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=Q;return b};
+const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1]);return n[n.length-1]};
+function ring(){const g=ctx.createGain();g.gain.value=0;const o=ctx.createOscillator();o.connect(g.gain);o.start();return{g,o}}
+function build(){
+ input=ctx.createGain();
+ specAn=ctx.createAnalyser();specAn.fftSize=2048;specAn.smoothingTimeConstant=.2;specAn.minDecibels=-115;specAn.maxDecibels=-35;input.connect(specAn);
+ bus=ctx.createGain();
+ comp=ctx.createDynamicsCompressor();comp.threshold.value=-20;comp.knee.value=0;comp.ratio.value=20;comp.attack.value=.002;comp.release.value=.2;
+ const clip=ctx.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=i/1023.5-1;cv[i]=Math.tanh(x*1.6)/Math.tanh(1.6)*.85}clip.curve=cv;
+ master=ctx.createGain();master.gain.value=0;outAn=ctx.createAnalyser();outAn.fftSize=1024;
+ chain(bus,comp,clip,master,ctx.destination);master.connect(outAn);
+ const mk=c=>{c.g=ctx.createGain();c.g.gain.value=0;c.g.connect(bus);c.an=ctx.createAnalyser();c.an.fftSize=512;c.buf=new Float32Array(512)};
+ const [U,L,V,Li]=LIVE;LIVE.forEach(mk);
+ // ULTRA: steep high-pass above the mixing frequency, ring-mod down, clean low-pass
+ U.hp=[0,1,2,3].map(()=>bq('highpass',18000));U.r=ring();U.boost=ctx.createGain();U.boost.gain.value=14;
+ chain(input,...U.hp,U.r.g,bq('lowpass',4500),bq('lowpass',4500),U.boost,U.g);U.boost.connect(U.an);
+ // LOW: keep only the deep hum, ring-mod it up into the audible range
+ L.r=ring();L.boost=ctx.createGain();L.boost.gain.value=6;
+ chain(input,bq('lowpass',150),bq('lowpass',150),L.r.g,bq('lowpass',3000),L.boost,L.g);L.boost.connect(L.an);
+ // VIB and LIGHT: a tone whose loudness follows the real sensor signal
+ V.o=ctx.createOscillator();V.o.type='triangle';V.env=ctx.createGain();V.env.gain.value=0;V.o.start();chain(V.o,V.env,V.g);
+ Li.o=ctx.createOscillator();Li.o.type='sawtooth';Li.env=ctx.createGain();Li.env.gain.value=0;Li.o.start();chain(Li.o,bq('lowpass',1800),Li.env,Li.g);
+ LIVE.forEach(applyKnob);applyGains()}
+function applyKnob(c){if(!ctx)return;const t=ctx.currentTime,v=c.k.v;
+ if(c.id==='ultra'){const lo=clamp(19000-v,12000,18800);c.hp.forEach(h=>h.frequency.setTargetAtTime(lo,t,.03));c.r.o.frequency.setTargetAtTime(lo,t,.03)}
+ else if(c.id==='low')c.r.o.frequency.setTargetAtTime(v,t,.03);
+ else c.o.frequency.setTargetAtTime(v,t,.03)}
+function applyGains(){if(!ctx)return;const any=LIVE.some(c=>c.solo);
+ LIVE.forEach(c=>{const on=!c.mute&&(!any||c.solo);c.g.gain.setTargetAtTime(on?c.vol*c.vol:0,ctx.currentTime,.04)})}
+
+/* --- inputs: microphone, motion, camera --- */
+async function getMic(){
+ const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1},video:false});
+ if(micSrc)micSrc.disconnect();micStream=st;micSrc=ctx.createMediaStreamSource(st);micSrc.connect(input);
+ st.getAudioTracks()[0].addEventListener('ended',()=>setTimeout(()=>getMic().catch(()=>toast('Микрофон отключился. Перезагрузите страницу.')),300))}
+let vSlow=null,vLvl=0;
+function onMotion(e){const V=LIVE[2];let a=e.acceleration,m;
+ if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);else{a=e.accelerationIncludingGravity;if(!a||a.x==null)return;m=Math.hypot(a.x,a.y,a.z)}
+ if(vSlow===null)vSlow=m;vSlow=vSlow*.95+m*.05;const d=m-vSlow;vLvl=vLvl*.6+Math.abs(d)*.4;
+ const n=clamp(Math.log10(1+vLvl*40)/Math.log10(41));V.lvl=n;
+ const t=ctx.currentTime;V.env.gain.setTargetAtTime(n*.9,t,.02);V.o.frequency.setTargetAtTime(V.k.v*(1+clamp(d,-.5,.5)*.6),t,.03)}
+const vid=$('#vid'),sm=document.createElement('canvas');sm.width=64;sm.height=48;const smx=sm.getContext('2d',{willReadFrequently:true});
+const TX=8,TY=6;let prevT=null,tAct=new Float32Array(TX*TY),flick=0;
+async function camOn(){
+ camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}},audio:false});
+ vid.srcObject=camStream;await vid.play();
+ if(!micStream||micStream.getAudioTracks()[0].readyState==='ended')await getMic()}
+function camOff(){if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;prevT=null;tAct.fill(0);LIVE[3].lvl=0;if(ctx)LIVE[3].env.gain.setTargetAtTime(0,ctx.currentTime,.05)}
+function camStep(){
+ if(!camStream||vid.readyState<2)return;smx.drawImage(vid,0,0,64,48);const d=smx.getImageData(0,0,64,48).data;
+ const rows=new Float32Array(48),tl=new Float32Array(TX*TY);let all=0;
+ for(let y=0;y<48;y++)for(let x=0;x<64;x++){const i=(y*64+x)*4,g=d[i]*.3+d[i+1]*.59+d[i+2]*.11;rows[y]+=g;tl[((y/8)|0)*TX+((x/8)|0)]+=g;all+=g}
+ all/=3072;let s=0;for(let y=3;y<45;y++){let m=0;for(let k=-3;k<=3;k++)m+=rows[y+k];m/=7;s+=(rows[y]-m)**2}
+ const band=Math.sqrt(s/42)/64/(all+4);                         // rolling-shutter stripes = mains flicker
+ let gd=0;if(prevT){for(let i=0;i<tl.length;i++)gd+=(tl[i]-prevT[i])/64;gd/=tl.length}
+ let mx=0;for(let i=0;i<tl.length;i++){const v=tl[i]/64;let a=0;if(prevT){const p=prevT[i]/64;a=Math.max(0,Math.abs(v-p-gd)/(p+12)-.01)}
+  tAct[i]=tAct[i]*.85+a*.15;if(tAct[i]>mx)mx=tAct[i]}
+ prevT=tl;flick=clamp(band*14);const L=LIVE[3];L.lvl=clamp(Math.max(flick,mx*6));
+ L.env.gain.setTargetAtTime(L.lvl*.8,ctx.currentTime,.03);$('#iCam').textContent='Мерцание: '+Math.round(flick*100)+'%'}
+
+/* --- screen: spectrogram waterfall and camera overlay --- */
+const scr=$('#scr'),sx=scr.getContext('2d'),SW=512,SH=256,sp=document.createElement('canvas');sp.width=SW;sp.height=SH;const spx=sp.getContext('2d');
+spx.fillStyle='#050608';spx.fillRect(0,0,SW,SH);const col=spx.createImageData(1,SH);let fbuf,fdb;
+const cmap=v=>{v=clamp(v);return v<.33?[0,v*3*90,v*3*140]:v<.66?[(v-.33)*3*255,90+(v-.33)*3*130,140-(v-.33)*3*100]:[255,220+(v-.66)*3*35,40+(v-.66)*3*215]};
+function specStep(){const n=specAn.frequencyBinCount;fbuf=fbuf||new Uint8Array(n);fdb=fdb||new Float32Array(n);specAn.getByteFrequencyData(fbuf);
+ spx.drawImage(sp,1,0,SW-1,SH,0,0,SW-1,SH);
+ for(let y=0;y<SH;y++){const b=Math.min(n-1,((1-y/SH)*n)|0),[r,g,bl]=cmap(fbuf[b]/255),i=y*4;col.data[i]=r;col.data[i+1]=g;col.data[i+2]=bl;col.data[i+3]=255}
+ spx.putImageData(col,SW-1,0);
+ specAn.getFloatFrequencyData(fdb);const nyq=ctx.sampleRate/2,b0=Math.ceil(17000/nyq*n);let pk=-200,pf=0;
+ for(let b=b0;b<n;b++)if(fdb[b]>pk){pk=fdb[b];pf=b/n*nyq}
+ $('#iUltra').textContent=pk>-200?`УЗ-пик: ${fmtHz(pf)} · ${Math.round(pk)} дБ`:'УЗ-пик: —'}
+function fit(){const r=scr.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1);scr.width=Math.round(r.width*dp);scr.height=Math.round(r.height*dp)}
+const ro=new ResizeObserver(fit);ro.observe(scr);
+function draw(){const W=scr.width,H=scr.height,dp=W/Math.max(1,scr.clientWidth);sx.imageSmoothingEnabled=true;
+ if(view==='spec'||!camStream){sx.drawImage(sp,0,0,W,H);const nyq=ctx?ctx.sampleRate/2:24000,y=f=>H*(1-f/nyq);
+  sx.fillStyle='#39d0ff14';sx.fillRect(0,0,W,y(17000));sx.strokeStyle='#39d0ff99';sx.setLineDash([6*dp,5*dp]);sx.lineWidth=dp;
+  sx.beginPath();sx.moveTo(0,y(17000));sx.lineTo(W,y(17000));sx.stroke();sx.setLineDash([]);
+  sx.font=`600 ${13*dp}px "Barlow Condensed",sans-serif`;sx.fillStyle='#cfe9f5';sx.fillText('выше ≈17 кГц большинство взрослых не слышит',8*dp,y(17000)-6*dp);
+  sx.fillStyle='#ffffff80';for(const f of [5000,10000,15000,20000])if(f<nyq)sx.fillText(f/1000+' кГц',W-46*dp,y(f)+4*dp)}
+ else{const vw=vid.videoWidth||4,vh=vid.videoHeight||3,s=Math.max(W/vw,H/vh),dw=vw*s,dh=vh*s,ox=(W-dw)/2,oy=(H-dh)/2;
+  sx.drawImage(vid,ox,oy,dw,dh);sx.globalCompositeOperation='lighter';
+  for(let i=0;i<tAct.length;i++){const a=clamp((tAct[i]-.02)*12);if(a<.05)continue;
+   const cx=ox+((i%TX)+.5)/TX*dw,cy=oy+(((i/TX)|0)+.5)/TY*dh,rad=Math.max(dw/TX,dh/TY)*1.1,g=sx.createRadialGradient(cx,cy,0,cx,cy,rad);
+   g.addColorStop(0,`rgba(255,210,61,${a*.75})`);g.addColorStop(1,'rgba(255,210,61,0)');sx.fillStyle=g;sx.fillRect(cx-rad,cy-rad,rad*2,rad*2)}
+  sx.globalCompositeOperation='source-over';sx.fillStyle='#ffd23d';sx.font=`600 ${13*dp}px "Barlow Condensed",sans-serif`;
+  sx.fillText('жёлтые пятна — места, где свет мерцает',8*dp,20*dp)}}
+
+/* --- meters and the feedback guard --- */
+let hotFrames=0,limOn=false;
+function rms(an,buf){an.getFloatTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++)s+=buf[i]*buf[i];return Math.sqrt(s/buf.length)}
+function lightSegs(segs,n,state){const k=Math.round(n*segs.length);if(k===state.lit)return;state.lit=k;segs.forEach((b,i)=>{b.classList.toggle('l',i<k);b.classList.toggle('hot',i>=segs.length-2)})}
+const mState={lit:-1},oBuf=new Float32Array(1024);
+function meters(){
+ LIVE.forEach(c=>{let n=c.lvl;if(c.id==='ultra'||c.id==='low'){const r=rms(c.an,c.buf);n=clamp((20*Math.log10(r+1e-9)+66)/60)}lightSegs(c.segs,n,c)});
+ const o=rms(outAn,oBuf);lightSegs(mSegs,clamp((20*Math.log10(o+1e-9)+50)/50),mState);
+ const red=comp.reduction<-8;if(red!==limOn){limOn=red;$('#lim').classList.toggle('on',red)}
+ hotFrames=o>.22?hotFrames+1:Math.max(0,hotFrames-2);
+ if(hotFrames>70&&!stopped){hotFrames=0;setMaster(.12,.02);toast('Звук резко вырос — похоже на свист из динамика. Громкость снижена. Наденьте наушники.')}}
+function loop(){if(ctx){specStep();camStep();meters()}draw();requestAnimationFrame(loop)}
+
+/* --- start and tabs --- */
+$('#go').onclick=async()=>{const err=$('#err');err.textContent='';
+ let motionP=Promise.resolve('granted');
+ if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)motionP=DeviceMotionEvent.requestPermission().catch(()=>'denied');
+ try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+ try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('нет доступа к микрофону: откройте страницу по https в Safari');
+  ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});ctx.resume();build();await getMic();
+  if(await motionP==='granted')addEventListener('devicemotion',onMotion);else toast('Датчики движения не разрешены — канал ВИБРО будет молчать.');
+  $('#iRate').textContent='Вход: '+fmtHz(ctx.sampleRate)+(ctx.sampleRate<44100?' — ультразвук недоступен':'');
+  master.gain.setValueAtTime(0,ctx.currentTime);master.gain.linearRampToValueAtTime(masterVol*masterVol*MAXG,ctx.currentTime+2);
+  $('#ov').style.display='none'}
+ catch(e){err.textContent='Не получилось запустить: '+(e&&e.message||e)+'. Разрешите микрофон и откройте страницу в Safari по https-ссылке.';if(ctx){ctx.close();ctx=null}}};
+$('#tSpec').onclick=()=>{view='spec';$('#tSpec').classList.add('on');$('#tCam').classList.remove('on')};
+$('#tCam').onclick=async()=>{if(!ctx)return;try{if(!camStream)await camOn();view='cam';$('#tCam').classList.add('on');$('#tSpec').classList.remove('on')}
+ catch(e){toast('Камера недоступна: '+(e.message||e))}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){camOff();view='spec';$('#tSpec').classList.add('on');$('#tCam').classList.remove('on')}});
+loop();
+}
+</script>
+</body>
+</html>
