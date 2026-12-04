@@ -129,7 +129,8 @@ const INST=[['raw','СИГНАЛ'],['piano','ПИАНИНО','acoustic_grand_pia
  ['kalimba','КАЛИМБА','kalimba'],['steel','СТИЛ-ДРАМ','steel_drums'],['harp','АРФА','orchestral_harp'],['bells','КОЛОКОЛА','tubular_bells'],
  ['musicbox','ШКАТУЛКА','music_box'],['flute','ФЛЕЙТА','flute'],['panflute','ПАН-ФЛЕЙТА','pan_flute'],['sitar','СИТАР','sitar'],
  ['organ','ОРГАН','church_organ'],['strings','СТРУННЫЕ','string_ensemble_1'],['choir','ХОР','choir_aahs'],['taiko','ТАЙКО','taiko_drum'],
- ['theremin','ТЕРМЕНВОКС'],['space','КОСМОС']];
+ ['hang','ХАНГ'],['xylo','КСИЛОФОН','xylophone'],['celesta','ЧЕЛЕСТА','celesta'],['timpani','ЛИТАВРЫ','timpani'],['tom','ТОМ','melodic_tom'],['wood','ВУДБЛОК','woodblock'],
+ ['abass','КОНТРАБАС','acoustic_bass'],['warmpad','ТЁПЛЫЙ ПЭД','pad_2_warm'],['theremin','ТЕРМЕНВОКС'],['space','КОСМОС']];
 const CH=[
  {id:'ultra',name:'УЛЬТРА',sub:'17–24 кГц → в слышимый',c:'#39d0ff',k:{min:200,max:4000,v:1500},vol:.7},
  {id:'low',name:'ГУЛ',sub:'20–150 Гц → выше',c:'#a98bff',k:{min:150,max:1500,v:420},vol:.7},
@@ -157,7 +158,7 @@ const snap=m=>{for(let d=0;d<7;d++){if(inScale(m-d))return m-d;if(inScale(m+d))r
 const degMove=(m,k)=>{m=snap(m);const dir=k<0?-1:1;for(let i=0;i<Math.abs(k);i++){do{m+=dir}while(!inScale(m))}return m};
 const midiF=m=>440*Math.pow(2,(m-69)/12),noteName=m=>NM[m%12]+(Math.floor(m/12)-1);
 [69,50,52,72].forEach((m,i)=>LIVE_PRE[i].m=m);
-LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelectorAll('.meter b')];c.lit=-1;c.lvl=0;c.mute=false;c.solo=false;c.inst=0;c.nS=0;c.last=0;c.mode=0;c.step=0;c.slot=-1});
+LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelectorAll('.meter b')];c.lit=-1;c.lvl=0;c.mute=false;c.solo=false;c.inst=0;c.nS=0;c.last=0;c.mode=0;c.step=0;c.slotT=0});
 const mSegs=[...$('#mMeter').children];
 let recDest=null,rec=null,recT0=0,ctx,input,bus,comp,master,outAn,specAn,srcAn,micSrc,micStream,camStream,masterVol=.2,stopped=false,view='spec',pkF=0,src=null;
 const MAXG=.9;
@@ -191,20 +192,35 @@ const closeSheet=()=>{$('#pick').hidden=true;sheet=null};
 $('#pick').onclick=e=>{if(!sheet)return;const b=e.target.closest('button');if(!b){if(e.target.id==='pick')closeSheet();return}
  if(sheet.onPick(b.dataset)===true)closeSheet();else $('#pg').innerHTML=sheet.render()};
 const row=(label,items)=>`<div class="pl">${label}</div>`+items.join('');
-function setInst(c,i,quiet){c.inst=i;const btn=c.el.querySelector('.inst');btn.textContent=INST[i][1];btn.classList.toggle('on',i>0);showKnob(c);
+const WET={hang:.45,kalimba:.25,steel:.2,harp:.25,flute:.3,panflute:.3,strings:.3,choir:.35,bells:.3,celesta:.3,musicbox:.25,warmpad:.3,epiano:.15,vibes:.2,marimba:.15,space:.4};
+function setInst(c,i,quiet){c.inst=i;if(ctx)c.wet.gain.setTargetAtTime(i?(WET[INST[i][0]]||.08):0,ctx.currentTime,.05);const btn=c.el.querySelector('.inst');btn.textContent=INST[i][1];btn.classList.toggle('on',i>0);showKnob(c);
  if(ctx){c.raw.gain.setTargetAtTime(i?0:1,ctx.currentTime,.05);preload(c);if(!quiet&&i&&INST[i][0]!=='theremin')note(c.g,INST[i][0],midiF(snap(c.m)),.6,0,snap(c.m))}}
 function openPick(c){openSheet(c.c,c.name+' → чем звучать',
  ()=>row('Как играть',MODES.map((x,i)=>`<button data-mode="${i}" class="${i===c.mode?'on':''}">${x}</button>`))+row('Инструмент',INST.map((x,i)=>`<button data-i="${i}" class="${i===c.inst?'on':''}">${x[1]}</button>`)),
  d=>{if(d.mode!=null){c.mode=+d.mode;c.step=0;showKnob(c);return}setInst(c,+d.i);return true})}
 function musLabel(){$('#musB').textContent=NM[MUS.root]+' '+SCALES[MUS.scale][2]+' · '+MUS.bpm}
-function band(){const set=(id,inst,m,mode)=>{const c=LIVE.find(c=>c.id===id);c.m=m;c.mode=mode;c.step=0;setInst(c,INST.findIndex(x=>x[0]===inst))};
- const r=MUS.root;set('low','bass',36+r,0);set('vib','taiko',48+r,0);set('light','strings',60+r,0);set('ultra','marimba',72+r,1)}
+// a band = percussion, bass, harmony, melody. Each channel has a natural role; missing sensors hand their role on.
+const BANDS=[['Оркестр','timpani','abass','strings','harp'],['Лаунж','tom','bass','epiano','vibes'],['Медитация','steel','abass','choir','hang'],
+ ['Сказка','wood','abass','celesta','musicbox'],['Храм','timpani','abass','organ','flute'],['Рок','taiko','bass','eguitar','piano'],
+ ['Тропики','steel','abass','panflute','marimba'],['Восток','tom','abass','sitar','kalimba'],['Тёплый вечер','wood','abass','warmpad','guitar'],['Ксилофон','taiko','bass','strings','xylo']];
+const ROLE_OF={vib:0,low:1,light:2,ultra:3},ROLE_ORDER=[3,0,1,2],ROLE_NAME=['ритм','бас','гармония','мелодия'];
+let bandI=-1,vEvents=0;
+const live=c=>c.id==='ultra'?bwS>=17000:c.id==='vib'?vEvents>3:c.id==='light'?!!(camStream&&Li.fd):!!micStream;
+function band(next=true,quiet){if(next)bandI=(bandI+1+Math.floor(Math.random()*(BANDS.length-1)))%BANDS.length;const B=BANDS[bandI],r=MUS.root;
+ const act=LIVE.filter(live),idle=LIVE.filter(c=>!live(c)),roles=ROLE_ORDER.slice(0,act.length),asg=new Map();
+ act.forEach(c=>{if(roles.includes(ROLE_OF[c.id])&&![...asg.values()].includes(ROLE_OF[c.id]))asg.set(c,ROLE_OF[c.id])});
+ act.forEach(c=>{if(!asg.has(c)){const free=roles.find(x=>![...asg.values()].includes(x));asg.set(c,free)}});
+ idle.forEach(c=>asg.set(c,ROLE_ORDER.find(x=>![...asg.values()].includes(x))??ROLE_OF[c.id]));
+ const NOTE=[48,36,60,72],MODE=[0,0,1,1];
+ asg.forEach((role,c)=>{const inst=B[role+1];c.m=snap(NOTE[role]+r+(inst==='hang'?-12:0));c.mode=MODE[role];c.step=0;
+  setInst(c,Math.max(1,INST.findIndex(x=>x[0]===inst)),true)});
+ if(!quiet)toast('Группа «'+B[0]+'»: '+act.map(c=>c.name+' — '+ROLE_NAME[asg.get(c)]).join(', ')+(idle.length?'. Без сигнала: '+idle.map(c=>c.name).join(', '):''),5000)}
 function openMusic(){openSheet('#e8ecf1','Музыка: лад и темп',
  ()=>row('Тоника',NM.map((x,i)=>`<button data-root="${i}" class="${i===MUS.root?'on':''}">${x}</button>`))
   +row('Лад',SCALES.map((x,i)=>`<button data-scale="${i}" class="${i===MUS.scale?'on':''}">${x[0]}</button>`))
   +row('Темп: '+MUS.bpm+' уд/мин',[`<button data-bpm="-10">−10</button>`,`<button data-bpm="-1">−1</button>`,`<button data-bpm="1">+1</button>`,`<button data-bpm="10">+10</button>`])
   +row('Сетка ударов',GRIDS.map(([g,x])=>`<button data-grid="${g}" class="${g===MUS.grid?'on':''}">${x}</button>`))
-  +row('',[`<button data-band="1" class="wide">Собрать группу: бас, тайко, струнные, маримба</button>`,`<button data-done="1" class="wide">Готово</button>`]),
+  +row('',[`<button data-band="1" class="wide">Собрать группу (каждое нажатие — новая)</button>`,`<button data-done="1" class="wide">Готово</button>`]),
  d=>{if(d.root!=null)MUS.root=+d.root;if(d.scale!=null)MUS.scale=+d.scale;if(d.bpm!=null)MUS.bpm=clamp(MUS.bpm+ +d.bpm,40,200);if(d.grid!=null)MUS.grid=+d.grid;
   LIVE.forEach(c=>{c.m=snap(c.m);showKnob(c);preload(c)});musLabel();if(d.band){band();return true}if(d.done)return true})}
 $('#musB').onclick=openMusic;
@@ -241,7 +257,9 @@ async function build(){
  const clip=ctx.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=i/1023.5-1;cv[i]=Math.tanh(x*1.6)/Math.tanh(1.6)*.85}clip.curve=cv;
  master=gainN(0);outAn=ctx.createAnalyser();outAn.fftSize=1024;chain(bus,comp,clip,master,ctx.destination);master.connect(outAn);
  try{recDest=ctx.createMediaStreamDestination();master.connect(recDest)}catch(e){recDest=null}
- LIVE.forEach(c=>{c.g=gainN(0);c.g.connect(bus);c.raw=gainN(1);c.raw.connect(c.g);c.an=ctx.createAnalyser();c.an.fftSize=512;c.buf=new Float32Array(512)});
+ const rv=ctx.createConvolver(),L2=Math.round(ctx.sampleRate*2.4),ir=ctx.createBuffer(2,L2,ctx.sampleRate);
+ for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<L2;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L2,3)}rv.buffer=ir;rv.connect(bus);
+ LIVE.forEach(c=>{c.g=gainN(0);c.g.connect(bus);c.wet=gainN(0);c.g.connect(c.wet);c.wet.connect(rv);c.raw=gainN(1);c.raw.connect(c.g);c.an=ctx.createAnalyser();c.an.fftSize=512;c.buf=new Float32Array(512)});
  // ULTRA: steep high-pass above the mixing frequency, then a frequency shift down: modulation is kept
  U.hp=[0,1,2,3].map(()=>bq('highpass',18000));U.r=ring();U.boost=gainN(14);U.maxA=300;
  U.pre=chain(input,...U.hp,U.r.g,bq('lowpass',4500),bq('lowpass',4500));chain(U.pre,U.boost,U.raw);U.pre.connect(U.an);
@@ -283,13 +301,16 @@ function sample(dest,name,kind,m,vel,t,len){const s=near(m),b=sbuf[name+s+'b'];i
 function note(dest,kind,f,vel,t0,m){const x=INST.find(x=>x[0]===kind);
  if(x&&x[2]&&!sfail[x[2]]){const tt=Math.max(ctx.currentTime,t0||0);sample(dest,x[2],kind,m!=null?m:Math.round(69+12*Math.log2(f/440)),vel,tt,MUS.grid?Math.min(1.6,480/MUS.bpm/MUS.grid):.8);return}
  if(x&&x[2])kind={piano:'piano',epiano:'piano',guitar:'guitar',eguitar:'guitar',bass:'bass',marimba:'marimba',vibes:'marimba',kalimba:'marimba',steel:'hang',harp:'harp',
-  bells:'bell',musicbox:'bell',flute:'flute',panflute:'flute',sitar:'harp',organ:'organ',strings:'pad',choir:'pad',taiko:'drum'}[kind]||'bell';   // offline: fall back to the synth
+  bells:'bell',musicbox:'bell',flute:'flute',panflute:'flute',sitar:'harp',organ:'organ',strings:'pad',choir:'pad',taiko:'drum',xylo:'marimba',celesta:'bell',timpani:'drum',tom:'drum',wood:'drum',abass:'bass',warmpad:'pad'}[kind]||'bell';   // offline: fall back to the synth
  return synth(dest,kind,f,vel,t0)}
 function synth(dest,kind,f,vel,t0){const t=Math.max(ctx.currentTime,t0||0),out=gainN(1);out.connect(dest);let life=4;
  const env=(g,a,peak,tau)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0,t+a,tau)};
  const voice=(o,a,peak,tau)=>{const g=gainN(0);chain(o,g,out);env(g,a,peak*vel,tau);return g};
  switch(kind){
- case 'hang':[[1,1,.9],[2,.35,.6],[3,.18,.35]].forEach(([m,a,tau])=>voice(osc('sine',f*m,t,t+4),.006,a*.4,tau));break;
+ case 'hang':{   // tuned steel shell: fundamental, octave and compound fifth, each a slightly detuned pair that beats; soft finger thump
+  [[1,1,1.7],[2,.45,1.05],[3,.22,.6],[4.02,.05,.25]].forEach(([m,a,tau])=>[-1.5,1.5].forEach(dt=>{const o=osc('sine',f*m,t,t+5);o.detune.value=dt;
+   o.frequency.setValueAtTime(f*m*1.004,t);o.frequency.exponentialRampToValueAtTime(f*m,t+.08);voice(o,.012,a*.22,tau)}));
+  const th=gainN(0);chain(noise(t,t+.15),bq('lowpass',700),th,out);env(th,.002,.12*vel,.035);life=5;break}
  case 'guitar':{if(!dist){dist=new Float32Array(1024);for(let k=0;k<1024;k++)dist[k]=Math.tanh((k/511.5-1)*6)}
   const g=gainN(0),sh=ctx.createWaveShaper();sh.curve=dist;[1,1.498,2.003].forEach((m,k)=>{const o=osc('sawtooth',f*m,t,t+3);o.detune.value=k?4:0;o.connect(g)});
   chain(g,sh,bq('lowpass',2400,1.2),out);env(g,.004,.35,.5);out.gain.value=vel*.22;life=3;break}
@@ -326,7 +347,7 @@ function play(c,n,now){c.nS=c.nS*.92+n*.08;const kind=c.inst?INST[c.inst][0]:'ra
  if(c.mode===1)m=degMove(m,ARP[c.step++%ARP.length]);                                   // arpeggio: next note of the chord each hit
  else if(c.mode===2)m=degMove(m,Math.round(9*(c.id==='ultra'&&pkF?clamp((pkF-17000)/(ctx.sampleRate/2-17000)):clamp((n-.1)/.8))));  // follow the signal
  let t=ctx.currentTime;
- if(MUS.grid){const sd=240/MUS.bpm/MUS.grid,slot=Math.ceil((t+.004)/sd);if(slot<=c.slot)return;c.slot=slot;t=slot*sd}  // pull the hit onto the beat grid
+ if(MUS.grid){const sd=240/MUS.bpm/MUS.grid,ts=Math.ceil((t+.004)/sd)*sd;if(ts<=c.slotT+sd*.5)return;c.slotT=ts;t=ts}  // pull the hit onto the beat grid
  c.last=now;note(c.g,kind,midiF(m),clamp(.4+n*.6),t,m)}
 
 /* --- inputs --- */
@@ -345,7 +366,7 @@ $('#mic').onchange=e=>{micId=e.target.value;getMic().catch(err=>toast('Не уд
 let vSlow=null,vLvl=0;
 function onMotion(e){let a=e.acceleration;if(!a||a.x==null)a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
  const m=Math.hypot(a.x,a.y,a.z);if(vSlow===null)vSlow=m;vSlow=vSlow*.95+m*.05;const d=m-vSlow;vLvl=vLvl*.6+Math.abs(d)*.4;
- V.lvl=clamp(Math.log10(1+vLvl*40)/Math.log10(41));V.cs.offset.setTargetAtTime(clamp(d*8,-1,1),ctx.currentTime,.008)}
+ vEvents++;V.lvl=clamp(Math.log10(1+vLvl*40)/Math.log10(41));V.cs.offset.setTargetAtTime(clamp(d*8,-1,1),ctx.currentTime,.008)}
 const vid=$('#vid'),sm=document.createElement('canvas');sm.width=64;sm.height=48;const smx=sm.getContext('2d',{willReadFrequently:true});
 const lc=document.createElement('canvas');lc.width=16;let lx=null,LH=0,prevR=null,lastTs=0,fps=30,lastVT=-1;
 const TX=8,TY=6;let prevT=null,tAct=new Float32Array(TX*TY),flick=0;
@@ -471,8 +492,7 @@ $('#go').onclick=async()=>{const err=$('#err');err.textContent='';
   if(!Li.fd)toast('Этот браузер не умеет проигрывать форму мерцания — канал СВЕТ работает только как инструмент.');
   $('#iRate').textContent='Вход: '+fmtHz(ctx.sampleRate);
   master.gain.setValueAtTime(0,ctx.currentTime);master.gain.linearRampToValueAtTime(masterVol*MAXG,ctx.currentTime+2);
-  const pool=INST.map((x,i)=>x[2]?i:0).filter(Boolean).sort(()=>Math.random()-.5);
-  LIVE.forEach((c,k)=>{c.mode=1;c.step=0;setInst(c,pool[k],true)});
+  band(true,true);setTimeout(()=>band(false),3500);   // first guess now, then fit the band to the sensors that really give a signal
   $('#ov').style.display='none';renderSrc()}
  catch(e){err.textContent='Не получилось запустить: '+(e&&e.message||e)+'. Разрешите микрофон и откройте страницу в Safari по https-ссылке.';if(ctx){ctx.close();ctx=null}}};
 const tab=v=>{view=v;$('#tSpec').classList.toggle('on',v==='spec');$('#tCam').classList.toggle('on',v==='cam')};
