@@ -71,9 +71,12 @@ video{position:fixed;left:0;bottom:0;width:64px;height:48px;opacity:.01;pointer-
 .pick{position:fixed;inset:0;background:#000a;display:grid;align-items:end;z-index:7}
 .pk{background:var(--panel);border-top:3px solid var(--c);border-radius:16px 16px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom))}
 .pt{font:700 18px var(--lab);color:var(--c);margin:0 4px 10px}
-.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+#pg button{grid-column:span 2}#pg button[data-root],#pg button[data-bpm]{grid-column:span 1;padding:10px 0}#pg .wide{grid-column:1/-1}
 .pg button{all:unset;text-align:center;padding:12px 4px;border-radius:10px;background:#2b3038;font:700 15px var(--lab);color:#e8ecf1;cursor:pointer}
 .pg button.on{background:var(--c);color:#111}
+.pl{grid-column:1/-1;font:600 13px var(--lab);color:var(--dim);margin-top:6px}.pg .wide{grid-column:1/-1;background:#39d0ff;color:#04121a}
+.pk{max-height:85dvh;overflow-y:auto}.mus{--c:#e8ecf1;white-space:normal;text-align:center;line-height:1.15}
 .later{font:600 12px/1.2 var(--lab);color:var(--dim);text-align:center;margin-top:auto}
 @media (orientation:landscape) and (max-height:520px){
  .app{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
@@ -82,7 +85,7 @@ video{position:fixed;left:0;bottom:0;width:64px;height:48px;opacity:.01;pointer-
 }
 </style>
 <div class="console"><div class="strips" id="strips"></div>
-<div class="strip master" id="master"><div class="nm">МАСТЕР</div><div class="lim" id="lim">ЛИМИТ</div>
+<div class="strip master" id="master"><div class="nm">МАСТЕР</div><div class="lim" id="lim">ЛИМИТ</div><button class="inst on mus" id="musB">A мин♪ · 90</button>
 <div class="fz"><div class="meter" id="mMeter"></div><div class="fader" id="mFader" style="--v:.3"><div class="cap"></div></div></div>
 <button class="stop" id="stop">СТОП</button></div></div>
 </div>
@@ -138,9 +141,16 @@ $('#strips').innerHTML=CH.map(c=>c.off?
 $('#mMeter').innerHTML=segs(12);
 const LIVE=CH.filter(c=>!c.off),[U,L,V,Li]=LIVE,LIVE_PRE=LIVE;
 const NOTE0=40,NOTES=48,NM=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const SCALES=[['пентатоника минор',[0,3,5,7,10],'мин♪'],['пентатоника мажор',[0,2,4,7,9],'маж♪'],['минор',[0,2,3,5,7,8,10],'мин'],['мажор',[0,2,4,5,7,9,11],'маж'],
+ ['блюз',[0,3,5,6,7,10],'блюз'],['без лада',[0,1,2,3,4,5,6,7,8,9,10,11],'хром']];
+const GRIDS=[[0,'свободно'],[4,'1/4'],[8,'1/8'],[16,'1/16']],MODES=['НОТА','АРПЕДЖИО','СЛЕДОМ'],ARP=[0,2,4,7,4,2];
+const MUS={root:9,scale:0,bpm:90,grid:8};
+const inScale=m=>SCALES[MUS.scale][1].includes(((m-MUS.root)%12+12)%12);
+const snap=m=>{for(let d=0;d<7;d++){if(inScale(m-d))return m-d;if(inScale(m+d))return m+d}return m};
+const degMove=(m,k)=>{m=snap(m);const dir=k<0?-1:1;for(let i=0;i<Math.abs(k);i++){do{m+=dir}while(!inScale(m))}return m};
 const midiF=m=>440*Math.pow(2,(m-69)/12),noteName=m=>NM[m%12]+(Math.floor(m/12)-1);
 [69,50,52,72].forEach((m,i)=>LIVE_PRE[i].m=m);
-LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelectorAll('.meter b')];c.lit=-1;c.lvl=0;c.mute=false;c.solo=false;c.inst=0;c.nS=0;c.last=0});
+LIVE.forEach(c=>{c.el=$(`.strip[data-id="${c.id}"]`);c.segs=[...c.el.querySelectorAll('.meter b')];c.lit=-1;c.lvl=0;c.mute=false;c.solo=false;c.inst=0;c.nS=0;c.last=0;c.mode=0;c.step=0;c.slot=-1});
 const mSegs=[...$('#mMeter').children];
 let ctx,input,bus,comp,master,outAn,specAn,srcAn,micSrc,micStream,camStream,masterVol=.4,stopped=false,view='spec',pkF=0,src=null;
 const MAXG=.9;
@@ -155,12 +165,12 @@ function drag(el,onMove){el.addEventListener('pointerdown',e=>{el.setPointerCapt
  const mv=ev=>onMove(ev,false),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up)};
  el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
 function showKnob(c){const t=c.inst?(c.m-NOTE0)/NOTES:Math.log(c.k.v/c.k.min)/Math.log(c.k.max/c.k.min),kv=c.el.querySelector('.kv');
- c.el.querySelector('.knob').style.setProperty('--r',(-135+270*t)+'deg');kv.textContent=c.inst?'♪ '+noteName(c.m):fmtHz(c.k.v);kv.style.color=c.inst?c.c:''}
+ c.el.querySelector('.knob').style.setProperty('--r',(-135+270*t)+'deg');kv.textContent=c.inst?'♪ '+noteName(snap(c.m))+['',' ↗',' ≈'][c.mode]:fmtHz(c.k.v);kv.style.color=c.inst?c.c:''}
 function setKnob(c,v){c.k.v=v;showKnob(c);applyKnob(c)}
 LIVE.forEach(c=>{
  const kn=c.el.querySelector('.knob');let y0,t0;
  drag(kn,(e,first)=>{const t=c.inst?(c.m-NOTE0)/NOTES:Math.log(c.k.v/c.k.min)/Math.log(c.k.max/c.k.min);if(first){y0=e.clientY;t0=t;return}
-  const nt=clamp(t0-(e.clientY-y0)/220);if(c.inst){const m=NOTE0+Math.round(nt*NOTES);if(m!==c.m){c.m=m;showKnob(c);if(ctx&&INST[c.inst][0]!=='theremin')note(c.g,INST[c.inst][0],midiF(m),.5)}}
+  const nt=clamp(t0-(e.clientY-y0)/220);if(c.inst){const m=snap(NOTE0+Math.round(nt*NOTES));if(m!==c.m){c.m=m;showKnob(c);if(ctx&&INST[c.inst][0]!=='theremin')note(c.g,INST[c.inst][0],midiF(m),.5)}}
   else setKnob(c,c.k.min*Math.pow(c.k.max/c.k.min,nt))});
  const fd=c.el.querySelector('.fader');
  drag(fd,e=>{const r=fd.getBoundingClientRect();c.vol=clamp(1-(e.clientY-r.top-12)/(r.height-24));fd.style.setProperty('--v',c.vol);applyGains()});
@@ -168,12 +178,29 @@ LIVE.forEach(c=>{
  c.el.querySelector('.m').onclick=e=>{c.mute=!c.mute;e.target.classList.toggle('on',c.mute);applyGains()};
  c.el.querySelector('.inst').onclick=()=>openPick(c);
  setKnob(c,c.k.v)});
-let pickC=null;
-function openPick(c){pickC=c;const p=$('#pick');p.style.setProperty('--c',c.c);$('#pt').textContent=c.name+' → чем звучать';
- $('#pg').innerHTML=INST.map((x,i)=>`<button data-i="${i}" class="${i===c.inst?'on':''}">${x[1]}</button>`).join('');p.hidden=false}
-$('#pick').onclick=e=>{const b=e.target.closest('button');const c=pickC;$('#pick').hidden=true;if(!b||!c)return;
- c.inst=+b.dataset.i;const btn=c.el.querySelector('.inst');btn.textContent=INST[c.inst][1];btn.classList.toggle('on',c.inst>0);showKnob(c);
- if(ctx){c.raw.gain.setTargetAtTime(c.inst?0:1,ctx.currentTime,.05);if(c.inst&&INST[c.inst][0]!=='theremin')note(c.g,INST[c.inst][0],midiF(c.m),.6)}};
+let sheet=null;
+function openSheet(color,title,render,onPick){sheet={render,onPick};const p=$('#pick');p.style.setProperty('--c',color);$('#pt').textContent=title;$('#pg').innerHTML=render();p.hidden=false}
+const closeSheet=()=>{$('#pick').hidden=true;sheet=null};
+$('#pick').onclick=e=>{if(!sheet)return;const b=e.target.closest('button');if(!b){if(e.target.id==='pick')closeSheet();return}
+ if(sheet.onPick(b.dataset)===true)closeSheet();else $('#pg').innerHTML=sheet.render()};
+const row=(label,items)=>`<div class="pl">${label}</div>`+items.join('');
+function setInst(c,i){c.inst=i;const btn=c.el.querySelector('.inst');btn.textContent=INST[i][1];btn.classList.toggle('on',i>0);showKnob(c);
+ if(ctx){c.raw.gain.setTargetAtTime(i?0:1,ctx.currentTime,.05);if(i&&INST[i][0]!=='theremin')note(c.g,INST[i][0],midiF(snap(c.m)),.6)}}
+function openPick(c){openSheet(c.c,c.name+' → чем звучать',
+ ()=>row('Как играть',MODES.map((x,i)=>`<button data-mode="${i}" class="${i===c.mode?'on':''}">${x}</button>`))+row('Инструмент',INST.map((x,i)=>`<button data-i="${i}" class="${i===c.inst?'on':''}">${x[1]}</button>`)),
+ d=>{if(d.mode!=null){c.mode=+d.mode;c.step=0;showKnob(c);return}setInst(c,+d.i);return true})}
+function musLabel(){$('#musB').textContent=NM[MUS.root]+' '+SCALES[MUS.scale][2]+' · '+MUS.bpm}
+function band(){const set=(id,inst,m,mode)=>{const c=LIVE.find(c=>c.id===id);c.m=m;c.mode=mode;c.step=0;setInst(c,INST.findIndex(x=>x[0]===inst))};
+ const r=MUS.root;set('low','bass',36+r,0);set('vib','drum',48+r,0);set('light','pad',60+r,0);set('ultra','marimba',72+r,1)}
+function openMusic(){openSheet('#e8ecf1','Музыка: лад и темп',
+ ()=>row('Тоника',NM.map((x,i)=>`<button data-root="${i}" class="${i===MUS.root?'on':''}">${x}</button>`))
+  +row('Лад',SCALES.map((x,i)=>`<button data-scale="${i}" class="${i===MUS.scale?'on':''}">${x[0]}</button>`))
+  +row('Темп: '+MUS.bpm+' уд/мин',[`<button data-bpm="-10">−10</button>`,`<button data-bpm="-1">−1</button>`,`<button data-bpm="1">+1</button>`,`<button data-bpm="10">+10</button>`])
+  +row('Сетка ударов',GRIDS.map(([g,x])=>`<button data-grid="${g}" class="${g===MUS.grid?'on':''}">${x}</button>`))
+  +row('',[`<button data-band="1" class="wide">Собрать группу: бас, барабан, пэд, маримба</button>`,`<button data-done="1" class="wide">Готово</button>`]),
+ d=>{if(d.root!=null)MUS.root=+d.root;if(d.scale!=null)MUS.scale=+d.scale;if(d.bpm!=null)MUS.bpm=clamp(MUS.bpm+ +d.bpm,40,200);if(d.grid!=null)MUS.grid=+d.grid;
+  LIVE.forEach(c=>{c.m=snap(c.m);showKnob(c)});musLabel();if(d.band){band();return true}if(d.done)return true})}
+$('#musB').onclick=openMusic;
 const mf=$('#mFader');
 drag(mf,e=>{const r=mf.getBoundingClientRect();setMaster(clamp(1-(e.clientY-r.top-12)/(r.height-24)))});
 function setMaster(v,ramp=.05){masterVol=v;mf.style.setProperty('--v',v);if(ctx&&!stopped)master.gain.setTargetAtTime(v*MAXG,ctx.currentTime,ramp)}
@@ -221,7 +248,7 @@ let dist,nbuf;
 const osc=(type,f,t,stop)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=f;o.start(t);o.stop(stop);return o};
 function noise(t,stop){if(!nbuf){nbuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
  const b=ctx.createBufferSource();b.buffer=nbuf;b.loop=true;b.start(t);b.stop(stop);return b}
-function note(dest,kind,f,vel){const t=ctx.currentTime,out=gainN(1);out.connect(dest);let life=4;
+function note(dest,kind,f,vel,t0){const t=Math.max(ctx.currentTime,t0||0),out=gainN(1);out.connect(dest);let life=4;
  const env=(g,a,peak,tau)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0,t+a,tau)};
  const voice=(o,a,peak,tau)=>{const g=gainN(0);chain(o,g,out);env(g,a,peak*vel,tau);return g};
  switch(kind){
@@ -249,15 +276,21 @@ function note(dest,kind,f,vel){const t=ctx.currentTime,out=gainN(1);out.connect(
  case 'drum':{const o=osc('sine',f*2.5,t,t+1);o.frequency.setValueAtTime(f*2.5,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f*.7),t+.15);voice(o,.002,.7,.22);
   chain(noise(t,t+.2),bq('highpass',2500),(()=>{const g=gainN(0);env(g,.001,.25*vel,.03);return g})(),out);life=1;break}
  }
- setTimeout(()=>out.disconnect(),life*1000+200)}
+ setTimeout(()=>out.disconnect(),(life+t-ctx.currentTime)*1000+200)}
 const MININT={pad:1.4,organ:.25,flute:.3,drum:.12};
 function theremin(c,n,on){if(!on){if(c.th){c.th.g.gain.setTargetAtTime(0,ctx.currentTime,.05);const th=c.th;setTimeout(()=>{th.o.stop();th.l.stop();th.g.disconnect()},300);c.th=null}return}
  const t=ctx.currentTime;if(!c.th){const o=osc('sine',midiF(c.m),t,t+1e6),l=osc('sine',6,t,t+1e6),lg=gainN(4),g=gainN(0);chain(l,lg,o.detune);chain(o,g,c.g);c.th={o,l,g}}
- c.th.o.frequency.setTargetAtTime(midiF(c.m)*Math.pow(2,(n-.4)*3/12),t,.06);c.th.g.gain.setTargetAtTime(clamp(n*1.3)*.35,t,.08)}
+ c.th.o.frequency.setTargetAtTime(midiF(snap(c.m))*Math.pow(2,(n-.4)*3/12),t,.06);c.th.g.gain.setTargetAtTime(clamp(n*1.3)*.35,t,.08)}
 function play(c,n,now){c.nS=c.nS*.92+n*.08;const kind=c.inst?INST[c.inst][0]:'raw';
  theremin(c,n,kind==='theremin');if(!c.inst||kind==='theremin')return;
  const onset=n-c.nS>.06&&n>.12,drone=n>.25&&now-c.last>Math.max(1.1,MININT[kind]||0);
- if((onset||drone)&&now-c.last>(MININT[kind]||.15)){c.last=now;note(c.g,kind,midiF(c.m),clamp(.4+n*.6))}}
+ if(!((onset||drone)&&now-c.last>(MININT[kind]||.15)))return;
+ let m=snap(c.m);
+ if(c.mode===1)m=degMove(m,ARP[c.step++%ARP.length]);                                   // arpeggio: next note of the chord each hit
+ else if(c.mode===2)m=degMove(m,Math.round(9*(c.id==='ultra'&&pkF?clamp((pkF-17000)/(ctx.sampleRate/2-17000)):clamp((n-.1)/.8))));  // follow the signal
+ let t=ctx.currentTime;
+ if(MUS.grid){const sd=240/MUS.bpm/MUS.grid,slot=Math.ceil((t+.004)/sd);if(slot<=c.slot)return;c.slot=slot;t=slot*sd}  // pull the hit onto the beat grid
+ c.last=now;note(c.g,kind,midiF(m),clamp(.4+n*.6),t)}
 
 /* --- inputs --- */
 let micId=null,bwS=0,bwWarn=false;
