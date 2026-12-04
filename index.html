@@ -23,6 +23,7 @@ header h1 i{font-style:normal;color:#39d0ff}
 .tabs button.on{background:#323844;color:var(--ink)}
 .screen{position:relative;background:#050608;overflow:hidden}
 .screen canvas{position:absolute;inset:0;width:100%;height:100%}
+.mic{position:absolute;left:8px;top:8px;max-width:calc(100% - 16px);font:600 14px var(--lab);background:#000a;color:#e8ecf1;border:1px solid #39d0ff66;border-radius:8px;padding:6px 8px;z-index:2}
 .info{position:absolute;left:8px;bottom:6px;right:8px;font:500 14px var(--lab);color:#cfd6df;text-shadow:0 1px 2px #000;display:flex;gap:12px;flex-wrap:wrap;pointer-events:none}
 video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 </style>
@@ -32,7 +33,7 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 <header><h1>Reality Mixer <i>α</i></h1>
 <div class="tabs" role="tablist"><button id="tSpec" class="on">Спектр</button><button id="tCam">Камера</button></div></header>
 
-<div class="screen" id="screen"><canvas id="scr"></canvas><div class="info"><span id="iRate">—</span><span id="iUltra">УЗ-пик: —</span><span id="iCam"></span></div></div>
+<div class="screen" id="screen"><canvas id="scr"></canvas><select class="mic" id="mic" hidden aria-label="Микрофон"></select><div class="info"><span id="iRate">—</span><span id="iBw">Полоса: —</span><span id="iUltra">УЗ-пик: —</span><span id="iCam"></span></div></div>
 
 <style>
 .console{display:flex;gap:6px;padding:8px;background:var(--panel);border-top:1px solid var(--line)}
@@ -181,11 +182,20 @@ function applyGains(){if(!ctx)return;const any=LIVE.some(c=>c.solo);
  LIVE.forEach(c=>{const on=!c.mute&&(!any||c.solo);c.g.gain.setTargetAtTime(on?c.vol*c.vol:0,ctx.currentTime,.04)})}
 
 /* --- inputs: microphone, motion, camera --- */
+let micId=null;
 async function getMic(){
- const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1},video:false});
+ const a={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1};if(micId)a.deviceId={exact:micId};
+ if(micStream)micStream.getTracks().forEach(t=>t.stop());
+ const st=await navigator.mediaDevices.getUserMedia({audio:a,video:false});
  if(micSrc)micSrc.disconnect();micStream=st;micSrc=ctx.createMediaStreamSource(st);micSrc.connect(input);
+ listMics();bwS=0;
  st.getAudioTracks()[0].addEventListener('ended',()=>setTimeout(()=>getMic().catch(()=>toast('Микрофон отключился. Перезагрузите страницу.')),300))}
-let vSlow=null,vLvl=0;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function listMics(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');const s=$('#mic');
+ s.innerHTML=ds.map((d,i)=>`<option value="${esc(d.deviceId)}">Микрофон: ${esc(d.label||'вход '+(i+1))}</option>`).join('');
+ const cur=micStream&&micStream.getAudioTracks()[0].getSettings().deviceId;if(cur)s.value=cur;s.hidden=!ds.length}catch(e){}}
+$('#mic').onchange=e=>{micId=e.target.value;getMic().catch(err=>toast('Не удалось переключить микрофон: '+(err.message||err)))};
+let vSlow=null,vLvl=0,bwS=0,bwWarn=false;
 function onMotion(e){const V=LIVE[2];let a=e.acceleration,m;
  if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);else{a=e.accelerationIncludingGravity;if(!a||a.x==null)return;m=Math.hypot(a.x,a.y,a.z)}
  if(vSlow===null)vSlow=m;vSlow=vSlow*.95+m*.05;const d=m-vSlow;vLvl=vLvl*.6+Math.abs(d)*.4;
@@ -220,7 +230,10 @@ function specStep(){const n=specAn.frequencyBinCount;fbuf=fbuf||new Uint8Array(n
  spx.putImageData(col,SW-1,0);
  specAn.getFloatFrequencyData(fdb);const nyq=ctx.sampleRate/2,b0=Math.ceil(17000/nyq*n);let pk=-200,pf=0;
  for(let b=b0;b<n;b++)if(fdb[b]>pk){pk=fdb[b];pf=b/n*nyq}
- $('#iUltra').textContent=pk>-200?`УЗ-пик: ${fmtHz(pf)} · ${Math.round(pk)} дБ`:'УЗ-пик: —'}
+ let top=0;for(let b=n-1;b>8;b--)if(fdb[b]>-108){top=b/n*nyq;break}
+ bwS=Math.max(top,bwS-15);$('#iBw').textContent='Полоса входа: до '+fmtHz(bwS);
+ const lim=bwS>2000&&bwS<15000;if(lim&&!bwWarn)toast('Микрофон пропускает только до '+fmtHz(bwS)+'. Похоже, звук идёт с микрофона Bluetooth-наушников: ультразвук так не услышать. Выберите микрофон iPhone в списке сверху.',9000);bwWarn=lim;
+ $('#iUltra').textContent=pk>-140?`УЗ-пик: ${fmtHz(pf)} · ${Math.round(pk)} дБ`:'УЗ: тишина выше 17 кГц'}
 function fit(){const r=scr.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1);scr.width=Math.round(r.width*dp);scr.height=Math.round(r.height*dp)}
 const ro=new ResizeObserver(fit);ro.observe(scr);
 function draw(){const W=scr.width,H=scr.height,dp=W/Math.max(1,scr.clientWidth);sx.imageSmoothingEnabled=true;
