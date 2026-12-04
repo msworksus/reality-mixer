@@ -423,10 +423,33 @@ function renderSrc(){const l=$('#srcL');$('#srcs').hidden=false;
  $('#srcH').textContent=src?`Слушаю ${fmtHz(src.f)} · вернуть всё ✕`:`Источники · ${groups.length||'ищу…'} ${$('#srcL').hidden?'▸':'▾'}`;
  l.innerHTML=groups.map(g=>`<button class="src${src&&src.id===g.id?' on':''}" data-id="${g.id}"><b>${fmtHz(g.f)}</b> ${Math.round(g.db)} дБ${g.h.length?` · +${g.h.length} гарм.`:''}<span>${hint(g)}</span></button>`).join('')}
 function srcStop(){if(!src)return;src.ins.forEach(b=>{try{input.disconnect(b)}catch(e){}});src.out.disconnect();if(src.o)src.o.stop();src=null;applyGains()}
+/* --- direction scan: level per pointing direction (compass + tilt), shown over the camera --- */
+let ori=null,dBuf;const DIR=new Map(),HFOV=55;
+function onOri(e){const h=e.webkitCompassHeading!=null?e.webkitCompassHeading:(e.alpha!=null?360-e.alpha:null);if(h==null||e.beta==null)return;ori={yaw:h,pitch:clamp(e.beta-90,-80,80)}}
+function dirStep(now){if(!ori)return;const k=(Math.round(ori.yaw/10)%36)*100+Math.round(ori.pitch/10)+50;let e=DIR.get(k);if(!e){e={u:null,s:null};DIR.set(k,e)}e.t=now;
+ if(U.rms!=null){const db=20*Math.log10(U.rms+1e-9);e.u=e.u==null?db:e.u*.8+db*.2}
+ if(src){dBuf=dBuf||new Float32Array(srcAn.frequencyBinCount);srcAn.getFloatFrequencyData(dBuf);const db=dBuf[Math.round(src.f/(ctx.sampleRate/srcAn.fftSize))];
+  if(isFinite(db))e.s=e.s==null?db:e.s*.8+db*.2}}
+function drawDir(W,H,dp){
+ if(!ori){hintText(W,H,dp,'Разрешите датчики ориентации — без них направление не найти');return}
+ const now=ctx.currentTime,VF=HFOV*H/W;let shown=0;
+ for(const [key,col,label] of [['u','57,208,255','ультразвук'],['s','255,255,255','выбранный источник']]){if(key==='s'&&!src)continue;
+  let lo=1e9,hi=-1e9;const pts=[];DIR.forEach((e,k)=>{if(now-e.t>90||e[key]==null)return;lo=Math.min(lo,e[key]);hi=Math.max(hi,e[key]);pts.push([k,e[key]])});
+  if(pts.length<4||hi-lo<4)continue;shown++;let best=null;                          // under 4 dB of difference between directions: no honest answer
+  for(const [k,v] of pts){const dy=((Math.floor(k/100)*10-ori.yaw+540)%360)-180,dpt=((k%100)-50)*10-ori.pitch,a=(v-lo)/(hi-lo);
+   if(!best||v>best.v)best={dy,dpt,v};if(a<.55||Math.abs(dy)>HFOV/2+6||Math.abs(dpt)>VF/2+6)continue;
+   const x=W/2+dy/HFOV*W,y=H/2-dpt/VF*H,rad=12/HFOV*W,g=sx.createRadialGradient(x,y,0,x,y,rad);
+   g.addColorStop(0,`rgba(${col},${(a-.55)/.45*.7})`);g.addColorStop(1,`rgba(${col},0)`);sx.fillStyle=g;sx.fillRect(x-rad,y-rad,rad*2,rad*2)}
+  if(best&&(Math.abs(best.dy)>HFOV/2||Math.abs(best.dpt)>VF/2)){const ang=Math.atan2(-best.dpt/VF,best.dy/HFOV),r=Math.min(W,H)*.42,x=W/2+Math.cos(ang)*r,y=H/2+Math.sin(ang)*r;
+   sx.save();sx.translate(x,y);sx.rotate(ang);sx.fillStyle=`rgb(${col})`;sx.beginPath();sx.moveTo(16*dp,0);sx.lineTo(-8*dp,-10*dp);sx.lineTo(-8*dp,10*dp);sx.fill();sx.restore();
+   sx.fillStyle=`rgb(${col})`;sx.font=`600 ${13*dp}px "Barlow Condensed",sans-serif`;sx.textAlign=x>W/2?'right':'left';sx.fillText(label+': громче там',x+(x>W/2?-22:22)*dp,y+4*dp);sx.textAlign='left'}}
+ if(!shown)hintText(W,H,dp,'Медленно поведите телефоном по сторонам: покажу, откуда ультразвук (или выбранный источник) громче')}
+function hintText(W,H,dp,t){sx.font=`600 ${13*dp}px "Barlow Condensed",sans-serif`;sx.fillStyle='#ffffffcc';const words=t.split(' ');let line='',y=H-58*dp;const L=[];
+ for(const w of words){if(sx.measureText(line+w).width>W-16*dp){L.push(line);line=''}line+=w+' '}L.push(line);L.slice(-3).forEach((l,i,a)=>sx.fillText(l,8*dp,H-34*dp-(a.length-i)*16*dp))}
 function srcPlay(g){srcStop();const fs=[g.f,...g.h].slice(0,5),sum=gainN(1),out=gainN(25),ins=[];
  fs.forEach(f=>{const q=clamp(f/12,2,400),b=bq('bandpass',f,q);input.connect(b);ins.push(b);chain(b,bq('bandpass',f,q),sum)});
  let o=null;if(g.f>16000||g.f<120){const r=ring();o=r.o;r.o.frequency.value=g.f>16000?g.f-700:400;chain(sum,r.g,bq('lowpass',3000),out)}else chain(sum,out);
- out.connect(bus);src={id:g.id,f:g.f,ins,out,o};applyGains()}
+ out.connect(bus);src={id:g.id,f:g.f,ins,out,o};DIR.forEach(e=>e.s=null);applyGains()}
 $('#srcL').onclick=e=>{const b=e.target.closest('.src');if(!b||!ctx)return;const g=groups.find(g=>g.id===+b.dataset.id);if(!g)return;
  if(src&&src.id===g.id)srcStop();else srcPlay(g);renderSrc()};
 $('#srcH').onclick=()=>{if(src)srcStop();else{const l=$('#srcL');l.hidden=!l.hidden}renderSrc()};
@@ -461,7 +484,7 @@ function draw(){const W=scr.width,H=scr.height,dp=W/Math.max(1,scr.clientWidth);
    const cx=ox+((i%TX)+.5)/TX*dw,cy=oy+(((i/TX)|0)+.5)/TY*dh,rad=Math.max(dw/TX,dh/TY)*1.1,g=sx.createRadialGradient(cx,cy,0,cx,cy,rad);
    g.addColorStop(0,`rgba(255,210,61,${a*.75})`);g.addColorStop(1,'rgba(255,210,61,0)');sx.fillStyle=g;sx.fillRect(cx-rad,cy-rad,rad*2,rad*2)}
   sx.globalCompositeOperation='source-over';sx.fillStyle='#ffd23d';sx.font=`600 ${13*dp}px "Barlow Condensed",sans-serif`;
-  sx.fillText('жёлтые пятна — места, где свет мерцает',8*dp,H-34*dp)}
+  sx.fillText('жёлтые пятна — места, где свет мерцает',8*dp,H-34*dp);if(ctx)drawDir(W,H,dp)}
  if(rec){sx.font=`700 ${15*dp}px "Barlow Condensed",sans-serif`;sx.fillStyle='#ffffffcc';sx.textAlign='right';sx.fillText('Reality Mixer',W-10*dp,H-10*dp);sx.textAlign='left'}}
 
 /* --- meters, instruments, feedback guard --- */
@@ -470,7 +493,7 @@ function rms(an,buf){an.getFloatTimeDomainData(buf);let s=0;for(let i=0;i<buf.le
 function lightSegs(sg,n,state){const k=Math.round(n*sg.length);if(k===state.lit)return;state.lit=k;sg.forEach((b,i)=>{b.classList.toggle('l',i<k);b.classList.toggle('hot',i>=sg.length-2)})}
 const mState={lit:-1},oBuf=new Float32Array(1024);
 function meters(now){
- LIVE.forEach(c=>{let n=c.lvl;if(c.maxA){const r=rms(c.an,c.buf);if(c.id==='ultra'||c.id==='low')n=c.lvl=clamp((20*Math.log10(r+1e-9)+85)/60);
+ LIVE.forEach(c=>{let n=c.lvl;if(c.maxA){const r=rms(c.an,c.buf);c.rms=r;if(c.id==='ultra'||c.id==='low')n=c.lvl=clamp((20*Math.log10(r+1e-9)+85)/60);
   c.boost.gain.setTargetAtTime(clamp(.25/(r+1e-6),1,c.maxA),now,.8)}   // automatic gain: quiet signals are lifted, loud ones are not
   lightSegs(c.segs,n,c);play(c,n,now)});
  const o=rms(outAn,oBuf);lightSegs(mSegs,clamp((20*Math.log10(o+1e-9)+50)/50),mState);
@@ -480,17 +503,19 @@ function meters(now){
 function loop(){if(ctx){const now=ctx.currentTime;specStep();
   if(camStream&&!hasVFC&&vid.currentTime!==lastVT){lastVT=vid.currentTime;lastFrame=performance.now();camStep()}
   if(camStream&&performance.now()-lastFrame>800){lastFrame=performance.now();vfcOn=false;vid.play().catch(()=>{});reqVF()}   // frames stalled: wake the video
-  meters(now);if(++frame%8===0)detect(now);if(frame%48===0)renderSrc()}
+  meters(now);dirStep(now);if(++frame%8===0)detect(now);if(frame%48===0)renderSrc()}
  draw();requestAnimationFrame(loop)}
 
 /* --- start and tabs --- */
 $('#go').onclick=async()=>{const err=$('#err');err.textContent='';
- let motionP=Promise.resolve('granted');
+ let motionP=Promise.resolve('granted'),oriP=Promise.resolve('granted');
+ if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)oriP=DeviceOrientationEvent.requestPermission().catch(()=>'denied');
  if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission)motionP=DeviceMotionEvent.requestPermission().catch(()=>'denied');
  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
  try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('нет доступа к микрофону: откройте страницу по https в Safari');
   ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});ctx.resume();await build();await getMic();
   try{await camOn()}catch(e){toast('Камера не разрешена — канал СВЕТ будет молчать.')}
+  if(await oriP==='granted')addEventListener('deviceorientation',onOri);
   if(await motionP==='granted')addEventListener('devicemotion',onMotion);else toast('Датчики движения не разрешены — канал ВИБРО будет молчать.');
   if(!Li.fd)toast('Этот браузер не умеет проигрывать форму мерцания — канал СВЕТ работает только как инструмент.');
   $('#iRate').textContent='Вход: '+fmtHz(ctx.sampleRate);
