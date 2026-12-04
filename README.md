@@ -14,3 +14,7 @@ Open on iPhone in Safari: https://msworksus.github.io/reality-mixer/ — use hea
 Hearing safety: limiter and soft clip with a fixed ceiling, 2-second fade-in, STOP button, automatic duck on feedback.
 
 Magnetometer, barometer and Bluetooth channels need the native Swift version.
+
+## Credits
+
+Instrument sounds: FluidR3 GM SoundFont by Frank Wen, licensed CC BY 3.0, rendered to MP3 by Benjamin Gleitzman's midi-js-soundfonts (https://github.com/gleitz/midi-js-soundfonts). Loaded on demand from gleitz.github.io.
