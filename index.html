@@ -33,7 +33,7 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 <header><h1>Reality Mixer <i>α</i></h1>
 <div class="tabs" role="tablist"><button id="tSpec" class="on">Спектр</button><button id="tCam">Камера</button></div></header>
 
-<div class="screen" id="screen"><canvas id="scr"></canvas><select class="mic" id="mic" hidden aria-label="Микрофон"></select><div class="srcs" id="srcs" hidden><button id="srcH">Источники · ищу…</button><div id="srcL" style="display:flex;flex-direction:column;gap:4px"></div></div><div class="info"><span id="iRate">—</span><span id="iBw">Полоса: —</span><span id="iUltra">УЗ-пик: —</span><span id="iCam"></span></div></div>
+<div class="screen" id="screen"><canvas id="scr"></canvas><select class="mic" id="mic" hidden aria-label="Микрофон"></select><div class="srcs" id="srcs" hidden><button id="srcH">Источники · ищу…</button><button id="orchB">♪ Ноты источников: выкл</button><div id="srcL" style="display:flex;flex-direction:column;gap:4px"></div></div><div class="info"><span id="iRate">—</span><span id="iBw">Полоса: —</span><span id="iUltra">УЗ-пик: —</span><span id="iCam"></span></div></div>
 
 <style>
 .console{display:flex;gap:6px;padding:8px;background:var(--panel);border-top:1px solid var(--line)}
@@ -67,6 +67,7 @@ video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 .srcs>button,.src{all:unset;display:block;background:#000b;border:1px solid #ffffff22;border-radius:8px;padding:6px 8px;font:600 13px/1.2 var(--lab);color:#e8ecf1;cursor:pointer}
 .src b{font-size:15px;color:#ffd23d}.src span{display:block;color:#aab4c0;font-weight:500;font-size:12px;margin-top:2px}
 .src.on{border-color:#ffd23d;background:#2a2510e6}
+#orchB.on{border-color:#ffd23d;color:#ffd23d}
 .later{font:600 12px/1.2 var(--lab);color:var(--dim);text-align:center;margin-top:auto}
 @media (orientation:landscape) and (max-height:520px){
  .app{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
@@ -188,6 +189,7 @@ async function build(){
  try{await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([FEED],{type:'application/javascript'})));
   Li.fd=new AudioWorkletNode(ctx,'feed');Li.lp=bq('lowpass',3000);chain(Li.fd,bq('highpass',40),Li.lp,Li.raw)}
  catch(e){Li.fd=null;Li.lp=bq('lowpass',3000)}
+ orchG=gainN(.8);orchG.connect(bus);
  LIVE.forEach(applyKnob);applyGains()}
 function applyKnob(c){if(!ctx)return;const t=ctx.currentTime,v=c.k.v;
  if(c.id==='ultra'){const lo=clamp(19000-v,12000,18800);c.hp.forEach(h=>h.frequency.setTargetAtTime(lo,t,.03));c.r.o.frequency.setTargetAtTime(lo,t,.03)}
@@ -200,7 +202,7 @@ function applyGains(){if(!ctx)return;const any=LIVE.some(c=>c.solo);
 const SC={hang:[146.83,220,233.08,261.63,293.66,329.63,349.23,392,440],guitar:[82.41,98,110,123.47,146.83,164.81,196,220,246.94,293.66,329.63],
  bell:[523.25,587.33,659.25,783.99,880,1046.5,1174.7,1318.5]};
 let dist;
-function note(c,kind,i,vel){const t=ctx.currentTime,sc=SC[kind],f=sc[clamp(Math.round(i),0,sc.length-1)],out=gainN(0);out.connect(c.g);
+function note(dest,kind,f,vel){const t=ctx.currentTime,out=gainN(0);out.connect(dest);
  const env=(g,a,peak,tau,end)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0,t+a,tau);return end};
  out.gain.value=1;let stopAt;
  if(kind==='hang'){[[1,1,.9],[2,.35,.6],[3,.18,.35]].forEach(([m,a,tau])=>{const o=ctx.createOscillator(),g=gainN(0);o.frequency.value=f*m;chain(o,g,out);env(g,.006,a*vel*.4,tau);o.start(t);o.stop(t+4)})}
@@ -214,7 +216,7 @@ function note(c,kind,i,vel){const t=ctx.currentTime,sc=SC[kind],f=sc[clamp(Math.
 function play(c,n,now){c.nS=c.nS*.92+n*.08;if(!c.inst)return;const kind=INST[c.inst][0],len=SC[kind].length;
  const onset=n-c.nS>.06&&n>.12,drone=n>.25&&now-c.last>1.1;
  if((onset||drone)&&now-c.last>.15){c.last=now;
-  const i=c.id==='ultra'&&pkF?(pkF-17000)/((ctx.sampleRate/2)-17000)*(len-1):clamp((n-.1)/.8)*(len-1);note(c,kind,i,clamp(.4+n*.6))}}
+  const i=c.id==='ultra'&&pkF?(pkF-17000)/((ctx.sampleRate/2)-17000)*(len-1):clamp((n-.1)/.8)*(len-1);note(c.g,kind,SC[kind][clamp(Math.round(i),0,len-1)],clamp(.4+n*.6))}}
 
 /* --- inputs --- */
 let micId=null,bwS=0,bwWarn=false;
@@ -261,6 +263,19 @@ function camStep(){
   Li.fd.port.postMessage(out,[out.buffer])}
  prevR=R}
 
+/* --- source orchestra: every source keeps its own note --- */
+const NN={hang:['D3','A3','B♭3','C4','D4','E4','F4','G4','A4'],guitar:['E2','G2','A2','B2','D3','E3','G3','A3','B3','D4','E4'],bell:['C5','D5','E5','G5','A5','C6','D6','E6']};
+let orch=0,orchG,voice={};
+function orchStep(now,floor){if(!orch||!orchG)return;const kind=INST[orch][0],sc=SC[kind],len=sc.length,live=new Set(groups.map(g=>g.id));
+ for(const id in voice)if(!live.has(+id))delete voice[id];const used=new Set(Object.values(voice).map(v=>v.i));
+ for(const g of groups){let v=voice[g.id];
+  if(!v){const want=Math.round(clamp(Math.log(g.f/30)/Math.log(800))*(len-1));let i=want;
+   for(let d=0;d<len;d++){if(want+d<len&&!used.has(want+d)){i=want+d;break}if(want-d>=0&&!used.has(want-d)){i=want-d;break}}
+   v=voice[g.id]={i,dbS:g.db,last:0};used.add(i)}
+  const rise=g.db-v.dbS,str=clamp((g.db-floor-10)/40);v.dbS=v.dbS*.9+g.db*.1;
+  if((rise>4&&now-v.last>.2)||now-v.last>2.6-str*2.1){v.last=now;note(orchG,kind,sc[v.i],.3+str*.7)}}}
+$('#orchB').onclick=e=>{orch=(orch+1)%INST.length;voice={};e.target.textContent='♪ Ноты источников: '+(orch?INST[orch][1].toLowerCase():'выкл');e.target.classList.toggle('on',orch>0);renderSrc()};
+
 /* --- sources: steady tones, grouped with their harmonics --- */
 let tracks=[],groups=[],tid=0,sBuf;
 function detect(now){const n=srcAn.frequencyBinCount,hz=ctx.sampleRate/srcAn.fftSize;sBuf=sBuf||new Float32Array(n);srcAn.getFloatFrequencyData(sBuf);
@@ -272,7 +287,7 @@ function detect(now){const n=srcAn.frequencyBinCount,hz=ctx.sampleRate/srcAn.fft
  tracks=tracks.filter(t=>now-t.last<3);
  const st=tracks.filter(t=>t.hits>=8&&now-t.last<.8).sort((a,b)=>a.f-b.f);groups=[];
  for(const t of st){let g=null,bk=99;for(const q of groups){const r=t.f/q.f,k=Math.round(r);if(k>=2&&k<=8&&Math.abs(r-k)<.015*k&&k<bk){bk=k;g=q}}if(g)g.h.push(t.f);else groups.push({id:t.id,f:t.f,db:t.db,h:[]})}
- groups.sort((a,b)=>b.db-a.db);groups.length=Math.min(groups.length,6)}
+ groups.sort((a,b)=>b.db-a.db);groups.length=Math.min(groups.length,6);orchStep(now,floor)}
 function hint(g){const f=g.f;
  if(f<1000&&Math.abs(f/60-Math.round(f/60))<.03)return 'похоже на сеть 60 Гц: трансформатор, лампа, мотор';
  if(f>=15600&&f<=15800)return 'похоже на развёртку старого телевизора';
@@ -281,7 +296,7 @@ function hint(g){const f=g.f;
  if(g.h.length)return 'тон с гармониками: механизм или электроника';return 'устойчивый тон'}
 function renderSrc(){const l=$('#srcL');$('#srcs').hidden=false;
  $('#srcH').textContent=src?`Слушаю ${fmtHz(src.f)} · вернуть всё ✕`:`Источники · ${groups.length||'ищу…'} ${$('#srcL').hidden?'▸':'▾'}`;
- l.innerHTML=groups.map(g=>`<button class="src${src&&src.id===g.id?' on':''}" data-id="${g.id}"><b>${fmtHz(g.f)}</b> ${Math.round(g.db)} дБ${g.h.length?` · +${g.h.length} гарм.`:''}<span>${hint(g)}</span></button>`).join('')}
+ l.innerHTML=groups.map(g=>`<button class="src${src&&src.id===g.id?' on':''}" data-id="${g.id}"><b>${fmtHz(g.f)}</b> ${Math.round(g.db)} дБ${g.h.length?` · +${g.h.length} гарм.`:''}${orch&&voice[g.id]?` · <b>♪ ${NN[INST[orch][0]][voice[g.id].i]}</b>`:''}<span>${hint(g)}</span></button>`).join('')}
 function srcStop(){if(!src)return;src.ins.forEach(b=>{try{input.disconnect(b)}catch(e){}});src.out.disconnect();if(src.o)src.o.stop();src=null;applyGains()}
 function srcPlay(g){srcStop();const fs=[g.f,...g.h].slice(0,5),sum=gainN(1),out=gainN(25),ins=[];
  fs.forEach(f=>{const q=clamp(f/12,2,400),b=bq('bandpass',f,q);input.connect(b);ins.push(b);chain(b,bq('bandpass',f,q),sum)});
