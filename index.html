@@ -12,6 +12,7 @@
 /* Reality Mixer alpha — web build. Console look: anodized dark panel, one colour per channel. */
 :root{--bg:#0d0f12;--panel:#171a1f;--panel2:#1f232a;--ink:#e8ecf1;--dim:#808a97;--line:#2b3038;--red:#ff3b3b;--fh:clamp(100px,21dvh,180px);--lab:"Barlow Condensed",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -67,6 +68,12 @@ video{position:fixed;left:0;bottom:0;width:64px;height:48px;opacity:.01;pointer-
 .srcs>button,.src{all:unset;display:block;background:#000b;border:1px solid #ffffff22;border-radius:8px;padding:6px 8px;font:600 13px/1.2 var(--lab);color:#e8ecf1;cursor:pointer}
 .src b{font-size:15px;color:#ffd23d}.src span{display:block;color:#aab4c0;font-weight:500;font-size:12px;margin-top:2px}
 .src.on{border-color:#ffd23d;background:#2a2510e6}
+.pick{position:fixed;inset:0;background:#000a;display:grid;align-items:end;z-index:7}
+.pk{background:var(--panel);border-top:3px solid var(--c);border-radius:16px 16px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom))}
+.pt{font:700 18px var(--lab);color:var(--c);margin:0 4px 10px}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.pg button{all:unset;text-align:center;padding:12px 4px;border-radius:10px;background:#2b3038;font:700 15px var(--lab);color:#e8ecf1;cursor:pointer}
+.pg button.on{background:var(--c);color:#111}
 .later{font:600 12px/1.2 var(--lab);color:var(--dim);text-align:center;margin-top:auto}
 @media (orientation:landscape) and (max-height:520px){
  .app{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
@@ -105,12 +112,14 @@ video{position:fixed;left:0;bottom:0;width:64px;height:48px;opacity:.01;pointer-
 <div class="err" id="err"></div>
 </div></div>
 <div class="toast" id="toast"></div>
+<div class="pick" id="pick" hidden><div class="pk"><div class="pt" id="pt"></div><div class="pg" id="pg"></div></div></div>
 <video id="vid" playsinline muted></video>
 
 <script>
 {
 const $=s=>document.querySelector(s);
-const INST=[['raw','СИГНАЛ'],['hang','ХАНГ'],['guitar','ГИТАРА'],['bell','КОЛОКОЛ']];
+const INST=[['raw','СИГНАЛ'],['hang','ХАНГ'],['guitar','ГИТАРА'],['bell','КОЛОКОЛ'],['piano','ПИАНИНО'],['marimba','МАРИМБА'],['harp','АРФА'],['flute','ФЛЕЙТА'],
+ ['organ','ОРГАН'],['bass','БАС'],['pad','ПЭД'],['drum','БАРАБАН'],['theremin','ТЕРМЕНВОКС'],['space','КОСМОС']];
 const CH=[
  {id:'ultra',name:'УЛЬТРА',sub:'17–24 кГц → в слышимый',c:'#39d0ff',k:{min:200,max:4000,v:1500},vol:.7},
  {id:'low',name:'ГУЛ',sub:'20–150 Гц → выше',c:'#a98bff',k:{min:150,max:1500,v:420},vol:.7},
@@ -151,15 +160,20 @@ function setKnob(c,v){c.k.v=v;showKnob(c);applyKnob(c)}
 LIVE.forEach(c=>{
  const kn=c.el.querySelector('.knob');let y0,t0;
  drag(kn,(e,first)=>{const t=c.inst?(c.m-NOTE0)/NOTES:Math.log(c.k.v/c.k.min)/Math.log(c.k.max/c.k.min);if(first){y0=e.clientY;t0=t;return}
-  const nt=clamp(t0-(e.clientY-y0)/220);if(c.inst){const m=NOTE0+Math.round(nt*NOTES);if(m!==c.m){c.m=m;showKnob(c);if(ctx)note(c.g,INST[c.inst][0],midiF(m),.5)}}
+  const nt=clamp(t0-(e.clientY-y0)/220);if(c.inst){const m=NOTE0+Math.round(nt*NOTES);if(m!==c.m){c.m=m;showKnob(c);if(ctx&&INST[c.inst][0]!=='theremin')note(c.g,INST[c.inst][0],midiF(m),.5)}}
   else setKnob(c,c.k.min*Math.pow(c.k.max/c.k.min,nt))});
  const fd=c.el.querySelector('.fader');
  drag(fd,e=>{const r=fd.getBoundingClientRect();c.vol=clamp(1-(e.clientY-r.top-12)/(r.height-24));fd.style.setProperty('--v',c.vol);applyGains()});
  c.el.querySelector('.s').onclick=e=>{c.solo=!c.solo;e.target.classList.toggle('on',c.solo);applyGains()};
  c.el.querySelector('.m').onclick=e=>{c.mute=!c.mute;e.target.classList.toggle('on',c.mute);applyGains()};
- c.el.querySelector('.inst').onclick=e=>{c.inst=(c.inst+1)%INST.length;e.target.textContent=INST[c.inst][1];e.target.classList.toggle('on',c.inst>0);showKnob(c);
-  if(ctx)c.raw.gain.setTargetAtTime(c.inst?0:1,ctx.currentTime,.05)};
+ c.el.querySelector('.inst').onclick=()=>openPick(c);
  setKnob(c,c.k.v)});
+let pickC=null;
+function openPick(c){pickC=c;const p=$('#pick');p.style.setProperty('--c',c.c);$('#pt').textContent=c.name+' → чем звучать';
+ $('#pg').innerHTML=INST.map((x,i)=>`<button data-i="${i}" class="${i===c.inst?'on':''}">${x[1]}</button>`).join('');p.hidden=false}
+$('#pick').onclick=e=>{const b=e.target.closest('button');const c=pickC;$('#pick').hidden=true;if(!b||!c)return;
+ c.inst=+b.dataset.i;const btn=c.el.querySelector('.inst');btn.textContent=INST[c.inst][1];btn.classList.toggle('on',c.inst>0);showKnob(c);
+ if(ctx){c.raw.gain.setTargetAtTime(c.inst?0:1,ctx.currentTime,.05);if(c.inst&&INST[c.inst][0]!=='theremin')note(c.g,INST[c.inst][0],midiF(c.m),.6)}};
 const mf=$('#mFader');
 drag(mf,e=>{const r=mf.getBoundingClientRect();setMaster(clamp(1-(e.clientY-r.top-12)/(r.height-24)))});
 function setMaster(v,ramp=.05){masterVol=v;mf.style.setProperty('--v',v);if(ctx&&!stopped)master.gain.setTargetAtTime(v*MAXG,ctx.currentTime,ramp)}
@@ -203,24 +217,47 @@ function applyGains(){if(!ctx)return;const any=LIVE.some(c=>c.solo);
  LIVE.forEach(c=>{const on=!src&&!c.mute&&(!any||c.solo);c.g.gain.setTargetAtTime(on?c.vol*c.vol:0,ctx.currentTime,.04)})}
 
 /* --- instruments: the real signal plays the notes --- */
-const SC={hang:[146.83,220,233.08,261.63,293.66,329.63,349.23,392,440],guitar:[82.41,98,110,123.47,146.83,164.81,196,220,246.94,293.66,329.63],
- bell:[523.25,587.33,659.25,783.99,880,1046.5,1174.7,1318.5]};
-let dist;
-function note(dest,kind,f,vel){const t=ctx.currentTime,out=gainN(0);out.connect(dest);
- const env=(g,a,peak,tau,end)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0,t+a,tau);return end};
- out.gain.value=1;let stopAt;
- if(kind==='hang'){[[1,1,.9],[2,.35,.6],[3,.18,.35]].forEach(([m,a,tau])=>{const o=ctx.createOscillator(),g=gainN(0);o.frequency.value=f*m;chain(o,g,out);env(g,.006,a*vel*.4,tau);o.start(t);o.stop(t+4)})}
- else if(kind==='guitar'){if(!dist){dist=ctx.createWaveShaper();const cv=new Float32Array(1024);for(let k=0;k<1024;k++){const x=k/511.5-1;cv[k]=Math.tanh(x*6)}dist.curve=cv}
-  const g=gainN(0),lp=bq('lowpass',2400,1.2),sh=ctx.createWaveShaper();sh.curve=dist.curve;
-  [1,1.498,2.003].forEach((m,k)=>{const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=f*m;o.detune.value=k?4:0;chain(o,g);o.start(t);o.stop(t+3)});
-  chain(g,sh,lp,out);env(g,.004,.35,.5);out.gain.value=vel*.22}
- else{const car=ctx.createOscillator(),mod=ctx.createOscillator(),mg=gainN(0),g=gainN(0);mod.frequency.value=f*3.5;chain(mod,mg,car.frequency);car.frequency.value=f;
-  mg.gain.setValueAtTime(f*2.2,t);mg.gain.setTargetAtTime(0,t,.4);chain(car,g,out);env(g,.003,vel*.3,.9);car.start(t);mod.start(t);car.stop(t+4);mod.stop(t+4)}
- setTimeout(()=>out.disconnect(),4200)}
-function play(c,n,now){c.nS=c.nS*.92+n*.08;if(!c.inst)return;const kind=INST[c.inst][0];
- const onset=n-c.nS>.06&&n>.12,drone=n>.25&&now-c.last>1.1;
- if((onset||drone)&&now-c.last>.15){c.last=now;
-  note(c.g,kind,midiF(c.m),clamp(.4+n*.6))}}
+let dist,nbuf;
+const osc=(type,f,t,stop)=>{const o=ctx.createOscillator();o.type=type;o.frequency.value=f;o.start(t);o.stop(stop);return o};
+function noise(t,stop){if(!nbuf){nbuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const b=ctx.createBufferSource();b.buffer=nbuf;b.loop=true;b.start(t);b.stop(stop);return b}
+function note(dest,kind,f,vel){const t=ctx.currentTime,out=gainN(1);out.connect(dest);let life=4;
+ const env=(g,a,peak,tau)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0,t+a,tau)};
+ const voice=(o,a,peak,tau)=>{const g=gainN(0);chain(o,g,out);env(g,a,peak*vel,tau);return g};
+ switch(kind){
+ case 'hang':[[1,1,.9],[2,.35,.6],[3,.18,.35]].forEach(([m,a,tau])=>voice(osc('sine',f*m,t,t+4),.006,a*.4,tau));break;
+ case 'guitar':{if(!dist){dist=new Float32Array(1024);for(let k=0;k<1024;k++)dist[k]=Math.tanh((k/511.5-1)*6)}
+  const g=gainN(0),sh=ctx.createWaveShaper();sh.curve=dist;[1,1.498,2.003].forEach((m,k)=>{const o=osc('sawtooth',f*m,t,t+3);o.detune.value=k?4:0;o.connect(g)});
+  chain(g,sh,bq('lowpass',2400,1.2),out);env(g,.004,.35,.5);out.gain.value=vel*.22;life=3;break}
+ case 'bell':case 'space':{const sp=kind==='space',car=osc('sine',f,t,t+5),mod=osc('sine',f*(sp?1.414:3.5),t,t+5),mg=gainN(0);chain(mod,mg,car.frequency);
+  mg.gain.setValueAtTime(f*(sp?4:2.2),t);mg.gain.setTargetAtTime(0,t,sp?1.6:.4);
+  if(sp){const lfo=osc('sine',5.5,t,t+5),lg=gainN(f*.012);chain(lfo,lg,car.frequency)}voice(car,sp?.08:.003,.3,sp?1.6:.9);life=5;break}
+ case 'piano':{const car=osc('sine',f,t,t+4),mod=osc('sine',f,t,t+4),mg=gainN(0);chain(mod,mg,car.frequency);mg.gain.setValueAtTime(f*3,t);mg.gain.setTargetAtTime(f*.3,t,.25);
+  voice(car,.003,.35,1.1);voice(osc('sine',f*2,t,t+2),.003,.06,.4);break}
+ case 'marimba':voice(osc('sine',f,t,t+2),.002,.45,.35);voice(osc('sine',f*4,t,t+1),.001,.12,.07);life=2;break;
+ case 'harp':{const lp=bq('lowpass',f*10,2);lp.frequency.setValueAtTime(f*10,t);lp.frequency.setTargetAtTime(f*1.5,t,.12);
+  chain(osc('sawtooth',f,t,t+3),lp);voice(lp,.002,.3,.7);life=3;break}
+ case 'flute':{const g=gainN(0),o=osc('sine',f,t,t+2),lfo=osc('sine',5,t,t+2),lg=gainN(f*.004);chain(lfo,lg,o.frequency);o.connect(g);
+  chain(noise(t,t+2),bq('bandpass',f,8),gainN(.25),g);chain(g,out);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35*vel,t+.08);g.gain.setValueAtTime(.35*vel,t+.5);g.gain.setTargetAtTime(0,t+.5,.15);life=2;break}
+ case 'organ':{const g=gainN(0);[[1,.5],[2,.35],[3,.22],[4,.15],[6,.08]].forEach(([m,a])=>chain(osc('sine',f*m,t,t+1.5),gainN(a),g));chain(g,out);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.4*vel,t+.01);g.gain.setValueAtTime(.4*vel,t+.4);g.gain.setTargetAtTime(0,t+.4,.08);life=1.5;break}
+ case 'bass':{const lp=bq('lowpass',2000,8);lp.frequency.setValueAtTime(2400,t);lp.frequency.setTargetAtTime(f*1.2,t,.12);
+  chain(osc('sawtooth',f/2,t,t+2),lp);voice(lp,.004,.45,.45);life=2;break}
+ case 'pad':{const lp=bq('lowpass',1400,.7);[-9,0,8].forEach(d=>{const o=osc('sawtooth',f,t,t+6);o.detune.value=d;o.connect(lp)});
+  const g=voice(lp,.5,.16,1.6);life=6;break}
+ case 'drum':{const o=osc('sine',f*2.5,t,t+1);o.frequency.setValueAtTime(f*2.5,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f*.7),t+.15);voice(o,.002,.7,.22);
+  chain(noise(t,t+.2),bq('highpass',2500),(()=>{const g=gainN(0);env(g,.001,.25*vel,.03);return g})(),out);life=1;break}
+ }
+ setTimeout(()=>out.disconnect(),life*1000+200)}
+const MININT={pad:1.4,organ:.25,flute:.3,drum:.12};
+function theremin(c,n,on){if(!on){if(c.th){c.th.g.gain.setTargetAtTime(0,ctx.currentTime,.05);const th=c.th;setTimeout(()=>{th.o.stop();th.l.stop();th.g.disconnect()},300);c.th=null}return}
+ const t=ctx.currentTime;if(!c.th){const o=osc('sine',midiF(c.m),t,t+1e6),l=osc('sine',6,t,t+1e6),lg=gainN(4),g=gainN(0);chain(l,lg,o.detune);chain(o,g,c.g);c.th={o,l,g}}
+ c.th.o.frequency.setTargetAtTime(midiF(c.m)*Math.pow(2,(n-.4)*3/12),t,.06);c.th.g.gain.setTargetAtTime(clamp(n*1.3)*.35,t,.08)}
+function play(c,n,now){c.nS=c.nS*.92+n*.08;const kind=c.inst?INST[c.inst][0]:'raw';
+ theremin(c,n,kind==='theremin');if(!c.inst||kind==='theremin')return;
+ const onset=n-c.nS>.06&&n>.12,drone=n>.25&&now-c.last>Math.max(1.1,MININT[kind]||0);
+ if((onset||drone)&&now-c.last>(MININT[kind]||.15)){c.last=now;note(c.g,kind,midiF(c.m),clamp(.4+n*.6))}}
 
 /* --- inputs --- */
 let micId=null,bwS=0,bwWarn=false;
